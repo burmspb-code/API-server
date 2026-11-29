@@ -82,28 +82,30 @@ location /api/mib/ {
 
 ## 3.2. Маскировка token в логах nginx
 
-Приложение маскирует `token` в journald через фильтр `uvicorn.access`. nginx записывает `$request` отдельно, поэтому в `/var/log/nginx/access.log` тоже нужна замена значения:
+Приложение маскирует `token` в journald через фильтр `uvicorn.access`. На сервере применён простой и более строгий вариант для nginx: в `log_format` используется `$uri` вместо `$request`, поэтому query-строка (а значит и `token`) в логи вообще не попадает. Логи наших маршрутов пишутся отдельно:
+
+```nginx
+log_format mib_api '$remote_addr - $remote_user [$time_local] "$request_method $uri $server_protocol" ...';
+access_log /var/log/nginx/mib-api-access.log mib_api;
+```
+
+Альтернатива, если нужно сохранить остальные query-параметры, — `map` с заменой значения:
 
 ```nginx
 map $request_uri $safe_request_uri {
     ~*([?&]token=)[^&]+  $1***;
     default              $request_uri;
 }
-
-log_format mib_safe '$remote_addr - $safe_request_uri "$status" '
-                    '$body_bytes_sent "$http_referer"';
-access_log /var/log/nginx/access.log mib_safe;
 ```
 
-Проверка после reload:
+Проверка на сервере:
 
 ```bash
-sudo nginx -t && sudo systemctl reload nginx
-grep -i token /var/log/nginx/access.log | tail -5
 journalctl -u mib-api-server | grep -i token | tail -5
+grep -Eio 'token=[A-Za-z0-9._-]{20,}' /var/log/nginx/mib-api-access.log | wc -l
 ```
 
-В обоих выводах должно быть `token=***`, а не JWT.
+Ожидаемо: в journald `token=***`, в nginx-логе **0** вхождений токена (query не логируется вовсе).
 
 ## 4. Чего nginx НЕ должен выдавать
 
