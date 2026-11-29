@@ -15,8 +15,8 @@ nginx — единственная публичная точка входа. Д�
 
 | Запрос | Условие | Upstream | Статус | Что выдаёт nginx |
 |---|---|---|---|---|
-| `GET /api/health` | без токена | `:8000` | 200 | `application/json`: `{"status":"ok","version":"1.0.0","time":"..."}` |
-| `GET /api/health/` | без токена | `:2284` | 404 | ответ Immich; точный маршрут работает только без косой |
+| `GET /api/mib/health` | без токена | `:8000` | 200 | `application/json`: `{"status":"ok","version":"1.0.0","time":"..."}` |
+| `GET /api/mib/health/` | без токена | `:8000` | 307/404 | ответ нашего сервиса (лишняя косая не используется) |
 | `POST /api/mib/auth/login` | верные данные | `:8000` | 200 | `{"access_token":"...","token_type":"bearer","expires_in":2592000}` |
 | `POST /api/mib/auth/login` | неверный пароль | `:8000` | 401 | `{"detail":"Invalid credentials"}` |
 | `POST /api/mib/auth/login` | 6-я попытка с IP за минуту | `:8000` | 429 | `{"detail":"Too many login attempts"}` |
@@ -38,13 +38,13 @@ nginx — единственная публичная точка входа. Д�
 | любой live-запрос | go2rtc недоступен | `:8000` | **503** | `{"detail":"Live stream unavailable"}` |
 | `POST /api/mib/camera/control` | `{"profile":"armed"\|"disarmed"}` + токен | `:8000` | 200 | `{"profile":"...","ok":true,"changed_at":<epoch>}` |
 | `POST /api/mib/camera/control` | MQTT/Frigate недоступны | `:8000` | **503** | профиль не изменён |
-| `GET /api/immich/server/ping` | без токена | `:2284` | 200 | `{"res":"pong"}` ( Immich жив) |
+| `GET /api/immich/server/ping` | без токена | `:2284` | 200 | `{"res":"pong"}` (Immich жив) |
 | `GET /api/server/ping` | без токена | `:2284` | 200 | `{"res":"pong"}` — старый путь приложения, должен сохраниться |
 | `GET /api/server/version` | без токена | `:2284` | 200 | версия Immich |
 | `GET /` | браузер | `:2284` | 200 | `text/html`, веб-интерфейс Immich |
 | `GET /api/<другое>` | без токена | `:2284` | как у Immich | API Immich без изменений |
 | `GET /api/cam/status` (старый путь) | без токена | `:2284` | 404 | ожидаемо: старый префикс больше не наш |
-| любой `/api/health` или `/api/mib/*` | сервис `:8000` не поднят | — | **502** | nginx сообщает о недоступном upstream |
+| любой `/api/mib/health` или `/api/mib/*` | сервис `:8000` не поднят | — | **502** | nginx сообщает о недоступном upstream |
 
 Ключевой признак правильной маршрутизации: `/api/mib/camera/status` без токена отдаёт **401** (запрос дошёл до нашего сервиса), а не 404/502 от Immich.
 
@@ -52,6 +52,7 @@ nginx — единственная публичная точка входа. Д�
 
 - Для всех проксируемых запросов передавать `Host`, `X-Real-IP`, `X-Forwarded-For`, `X-Forwarded-Proto: https` (TLS заканчивается на роутере).
 - Для Immich сохранить существующие настройки: `client_max_body_size 50000M`, `proxy_request_buffering off`, таймауты 600 с, WebSocket через `map`, `proxy_http_version 1.1`.
+- Health и все модули живут под префиксом `/api/mib/`, поэтому отдельный точный маршрут `location = /api/health` больше не нужен: достаточно `location /api/mib/ { proxy_pass http://127.0.0.1:8000; }`.
 - Для зоны `/api/mib/` не буферизовать ответ: `proxy_buffering off`, `proxy_read_timeout 60s`.
 - Не переопределять `Content-Type` бинарных ответов (`image/jpeg`, `video/mp4`, `video/mp2t`) и не трогать `Content-Range`.
 - Не подменять `Cache-Control: no-store`, который отдаёт сервис для live.
@@ -68,7 +69,7 @@ nginx — единственная публичная точка входа. Д�
 Локально на сервере:
 
 ```bash
-curl -s -w '\n%{http_code}\n' http://127.0.0.1:2283/api/health
+curl -s -w '\n%{http_code}\n' http://127.0.0.1:2283/api/mib/health
 # JSON со status/version/time, код 200
 
 curl -s -w '\n%{http_code}\n' http://127.0.0.1:2283/api/mib/camera/status
@@ -87,7 +88,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:2283/
 Через публичный адрес:
 
 ```bash
-curl -s -w '\n%{http_code}\n' https://entry.mibdev.crazedns.ru/api/health
+curl -s -w '\n%{http_code}\n' https://entry.mibdev.crazedns.ru/api/mib/health
 curl -s -w '\n%{http_code}\n' https://entry.mibdev.crazedns.ru/api/mib/camera/status
 curl -s -w '\n%{http_code}\n' https://entry.mibdev.crazedns.ru/api/immich/server/ping
 curl -s -w '\n%{http_code}\n' https://entry.mibdev.crazedns.ru/api/server/ping
@@ -100,7 +101,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://entry.mibdev.crazedns.ru/
 
 nginx считается настроенным правильно, когда одновременно выполняются три условия:
 
-1. `/api/health` и `/api/mib/*` доходят до нашего сервиса.
+1. `/api/mib/health` и `/api/mib/*` доходят до нашего сервиса.
 2. `/api/immich/*` и `/api/*` доходят до Immich, при этом старый `/api/server/ping` продолжает отвечать `{"res":"pong"}`.
 3. Ни один внутренний порт и ни один секрет не доступен снаружи через 2283.
 

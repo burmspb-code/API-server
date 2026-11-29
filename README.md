@@ -44,7 +44,7 @@ poetry run pytest -q
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| GET | `/api/health` | no | Service health |
+| GET | `/api/mib/health` | no | Service health |
 | POST | `/api/mib/auth/login` | no | Issue an access token |
 | GET | `/api/cam/status` | token | Camera status summary |
 | GET | `/api/cam/events` | token | Alarm event list |
