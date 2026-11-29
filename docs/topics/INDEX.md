@@ -4,4 +4,4 @@
 
 | № | Тема | Статус | Файл | Следующий шаг |
 |---|------|--------|------|---------------|
-| 1 | Базовый функционал | active | `basic-functionality.md` | Шаг 1: health + login/JWT + rate limit |
+| 1 | Базовый функционал | active | `basic-functionality.md` | Шаг 2: статус, события, snapshot/clip |

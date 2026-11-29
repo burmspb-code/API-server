@@ -16,12 +16,13 @@ created: 2026-11-29
 
 ## Сделано
 - Шаг 0 (подготовка): исправлен `pyproject.toml`, добавлены зависимости и dev-инструменты, созданы `README.md`, `.env.example`, сгенерирован локальный `.env`, скелет `src/config.py`, тест конфигурации, личные заметки в `docs/private/`.
+- Шаг 1 (каркас): приложение FastAPI, `/api/health`, логин с PBKDF2 + JWT HS256, разграничение типов токенов (access/hls), in-memory лимиты 5 логинов/мин/IP и 60 запросов/мин/токен; 9 тестов зелёные.
 
 ## Блокировка
 Нет. Команды на сервере (перенос кода, systemd, проверки) выполняет пользователь по нашим инструкциям.
 
 ## Следующий шаг
-Шаг 1: каркас FastAPI — `/api/health`, логин с PBKDF2 + JWT HS256, rate limit; тесты, ruff, pytest.
+Шаг 2: `/api/cam/status`, `/api/cam/events`, snapshot и clip с Range; тесты с моками источников.
 
 ## Файлы
 - `pyproject.toml`
@@ -30,7 +31,15 @@ created: 2026-11-29
 - `.gitignore`
 - `src/__init__.py`
 - `src/config.py`
+- `src/app.py`
+- `src/main.py`
+- `src/security.py`
+- `src/rate_limit.py`
+- `tests/__init__.py`
+- `tests/conftest.py`
 - `tests/test_config.py`
+- `tests/test_health.py`
+- `tests/test_auth.py`
 
 ## Затронутые темы
 - _нет пересечений по файлам_
