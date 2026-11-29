@@ -45,17 +45,17 @@ poetry run pytest -q
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
 | GET | `/api/mib/health` | no | Service health |
+| GET | `/api/mib/health/checks` | no | Configured server checks |
+| GET | `/api/mib/health/checks/<name>` | no | Run one check (503 when degraded) |
 | POST | `/api/mib/auth/login` | no | Issue an access token |
-| GET | `/api/cam/status` | token | Camera status summary |
-| GET | `/api/cam/events` | token | Alarm event list |
-| GET | `/api/cam/events/{id}/snapshot.jpg` | token | Event snapshot |
-| GET | `/api/cam/events/{id}/clip.mp4` | token | Event clip with Range support |
-| GET | `/api/cam/live/token` | token | Short-lived HLS token |
-| GET | `/api/cam/live/token` | token | Issue a short-lived HLS token |
-| GET | `/api/cam/live/{quality}.m3u8` | query token | Live HLS playlist |
-| GET | `/api/cam/live/hls/playlist.m3u8` | query token | Media playlist proxy |
-| GET | `/api/cam/live/hls/segment.ts` | query token | Media segment proxy |
-| POST | `/api/cam/control` | token | Change profile |
+| GET | `/api/mib/camera/status` | token | Camera status summary |
+| GET | `/api/mib/camera/events` | token | Alarm event list |
+| GET | `/api/mib/camera/events/{id}/snapshot.jpg` | query token | Event snapshot |
+| GET | `/api/mib/camera/events/{id}/clip.mp4` | query token | Event clip with Range support |
+| GET | `/api/mib/camera/live/token` | token | Issue a short-lived HLS token |
+| GET | `/api/mib/camera/live/{quality}.m3u8` | query token | Live HLS playlist |
+| GET | `/api/mib/camera/live/hls/playlist.m3u8` | query token | Media playlist proxy |
+| GET | `/api/mib/camera/live/hls/segment.ts` | query token | Media segment proxy |
 
 ## Notes
 

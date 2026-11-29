@@ -8,8 +8,8 @@ import httpx
 from fastapi.testclient import TestClient
 
 from src.app import create_app
-from src.config import Settings
-from src.security import MEDIA_TOKEN_TYPE, create_token
+from src.core.auth import MEDIA_TOKEN_TYPE, create_token
+from src.settings import AppSettings
 from tests.conftest import TEST_PASSWORD
 
 NOW = datetime.now().astimezone().timestamp()
@@ -92,19 +92,22 @@ class FakeFrigate:
 
 
 def make_client(
-    settings: Settings,
+    settings: AppSettings,
     tmp_path,
     fake: FakeFrigate,
 ) -> TestClient:
     """Собрать тестовый клиент с фиктивным вышестоящим сервисом."""
     local_settings = replace(
         settings,
-        profiles_path=tmp_path / ".profiles",
-        outbox_path=tmp_path / "outbox",
+        camera=replace(
+            settings.camera,
+            profiles_path=tmp_path / ".profiles",
+            outbox_path=tmp_path / "outbox",
+        ),
     )
-    local_settings.profiles_path.write_text(PROFILE_JSON, encoding="utf-8")
-    local_settings.outbox_path.mkdir()
-    (local_settings.outbox_path / "one.bin").write_bytes(b"x" * 100)
+    local_settings.camera.profiles_path.write_text(PROFILE_JSON, encoding="utf-8")
+    local_settings.camera.outbox_path.mkdir()
+    (local_settings.camera.outbox_path / "one.bin").write_bytes(b"x" * 100)
 
     app = create_app(local_settings)
     app.state.frigate = fake
@@ -121,12 +124,12 @@ def access_headers(client: TestClient) -> dict[str, str]:
 
 
 def test_status_reports_all_sources(
-    settings: Settings,
+    settings: AppSettings,
     tmp_path,
 ) -> None:
     """Статус объединяет профиль, статистику и кэшированный размер очереди."""
     client = make_client(settings, tmp_path, FakeFrigate())
-    response = client.get("/api/cam/status", headers=access_headers(client))
+    response = client.get("/api/mib/camera/status", headers=access_headers(client))
 
     assert response.status_code == 200
     body = response.json()
@@ -141,12 +144,12 @@ def test_status_reports_all_sources(
 
 
 def test_status_marks_camera_offline(
-    settings: Settings,
+    settings: AppSettings,
     tmp_path,
 ) -> None:
     """Недоступный вышестоящий сервис обозначает офлайн-камеру."""
     client = make_client(settings, tmp_path, FakeFrigate(stats_error=True))
-    response = client.get("/api/cam/status", headers=access_headers(client))
+    response = client.get("/api/mib/camera/status", headers=access_headers(client))
 
     assert response.status_code == 200
     assert response.json()["camera_online"] is False
@@ -154,14 +157,14 @@ def test_status_marks_camera_offline(
 
 
 def test_events_are_sorted_filtered_and_signed(
-    settings: Settings,
+    settings: AppSettings,
     tmp_path,
 ) -> None:
     """События отсортированы по времени, отфильтрованы по before и содержат медиа-токены."""
     fake = FakeFrigate()
     client = make_client(settings, tmp_path, fake)
     response = client.get(
-        "/api/cam/events",
+        "/api/mib/camera/events",
         params={"limit": 10, "before": NOW - 50},
         headers=access_headers(client),
     )
@@ -175,10 +178,10 @@ def test_events_are_sorted_filtered_and_signed(
     )
     assert all(event["time"] < NOW - 50 for event in events)
     assert all("?token=" in event["snapshot_url"] for event in events)
-    assert fake.requested_limits[0] <= settings.max_events_limit
+    assert fake.requested_limits[0] <= settings.camera.max_events_limit
 
 
-def test_event_limit_is_capped(settings: Settings, tmp_path) -> None:
+def test_event_limit_is_capped(settings: AppSettings, tmp_path) -> None:
     """Большой запрошенный limit ограничивается настроенным максимумом."""
     fake = FakeFrigate()
     fake.events = [
@@ -194,33 +197,38 @@ def test_event_limit_is_capped(settings: Settings, tmp_path) -> None:
     ]
     client = make_client(settings, tmp_path, fake)
     response = client.get(
-        "/api/cam/events",
+        "/api/mib/camera/events",
         params={"limit": 500},
         headers=access_headers(client),
     )
 
     assert response.status_code == 200
-    assert len(response.json()) == settings.max_events_limit
-    assert fake.requested_limits[0] == settings.max_events_limit
+    assert len(response.json()) == settings.camera.max_events_limit
+    assert fake.requested_limits[0] == settings.camera.max_events_limit
 
 
-def test_snapshot_accepts_media_token(settings: Settings, tmp_path) -> None:
+def test_snapshot_accepts_media_token(settings: AppSettings, tmp_path) -> None:
     """Короткоживущий медиа-токен позволяет получить снимок."""
     client = make_client(settings, tmp_path, FakeFrigate())
-    token = create_token(settings.hls_secret, "tester", MEDIA_TOKEN_TYPE, settings.hls_ttl)
+    token = create_token(
+        settings.core.hls_secret,
+        "tester",
+        MEDIA_TOKEN_TYPE,
+        settings.core.hls_ttl,
+    )
 
-    response = client.get(f"/api/cam/events/event-1/snapshot.jpg?token={token}")
+    response = client.get(f"/api/mib/camera/events/event-1/snapshot.jpg?token={token}")
 
     assert response.status_code == 200
     assert response.headers["content-type"] == "image/jpeg"
     assert response.content == b"jpeg-bytes"
 
 
-def test_snapshot_without_flag_is_missing(settings: Settings, tmp_path) -> None:
+def test_snapshot_without_flag_is_missing(settings: AppSettings, tmp_path) -> None:
     """Событие без снимка возвращает 404."""
     client = make_client(settings, tmp_path, FakeFrigate())
     response = client.get(
-        "/api/cam/events/unknown/snapshot.jpg",
+        "/api/mib/camera/events/unknown/snapshot.jpg",
         headers=access_headers(client),
     )
 
@@ -228,7 +236,7 @@ def test_snapshot_without_flag_is_missing(settings: Settings, tmp_path) -> None:
 
 
 def test_snapshot_older_than_retention_is_missing(
-    settings: Settings,
+    settings: AppSettings,
     tmp_path,
 ) -> None:
     """Событие вне окна хранения возвращает 404."""
@@ -245,21 +253,26 @@ def test_snapshot_older_than_retention_is_missing(
     )
     client = make_client(settings, tmp_path, fake)
     response = client.get(
-        "/api/cam/events/old-event/snapshot.jpg",
+        "/api/mib/camera/events/old-event/snapshot.jpg",
         headers=access_headers(client),
     )
 
     assert response.status_code == 404
 
 
-def test_clip_streams_with_range(settings: Settings, tmp_path) -> None:
+def test_clip_streams_with_range(settings: AppSettings, tmp_path) -> None:
     """Запрос Range передаётся выше и возвращается ответ 206."""
     fake = FakeFrigate()
     client = make_client(settings, tmp_path, fake)
-    token = create_token(settings.hls_secret, "tester", MEDIA_TOKEN_TYPE, settings.hls_ttl)
+    token = create_token(
+        settings.core.hls_secret,
+        "tester",
+        MEDIA_TOKEN_TYPE,
+        settings.core.hls_ttl,
+    )
 
     response = client.get(
-        f"/api/cam/events/event-1/clip.mp4?token={token}",
+        f"/api/mib/camera/events/event-1/clip.mp4?token={token}",
         headers={"Range": "bytes=0-99"},
     )
 
@@ -268,8 +281,8 @@ def test_clip_streams_with_range(settings: Settings, tmp_path) -> None:
     assert fake.clip_ranges == ["bytes=0-99"]
 
 
-def test_events_require_authentication(settings: Settings, tmp_path) -> None:
+def test_events_require_authentication(settings: AppSettings, tmp_path) -> None:
     """Эндпоинт событий отклоняет анонимные запросы."""
     client = make_client(settings, tmp_path, FakeFrigate())
 
-    assert client.get("/api/cam/events").status_code == 401
+    assert client.get("/api/mib/camera/events").status_code == 401

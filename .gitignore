@@ -230,3 +230,6 @@ connection_settings.json
 
 # Personal deployment notes: stay local, never push to a remote repository
 /docs/private/
+
+# Real health-check configuration contains server-specific addresses
+/config/health-checks.json

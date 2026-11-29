@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.app import create_app
-from src.config import Settings
+from src.settings import AppSettings
 
 TEST_PASSWORD = "correct horse battery staple"
 TEST_SALT = "11" * 16
@@ -34,14 +34,15 @@ TEST_ENV = {
 
 
 @pytest.fixture
-def settings(monkeypatch: pytest.MonkeyPatch) -> Settings:
+def settings(monkeypatch: pytest.MonkeyPatch, tmp_path) -> AppSettings:
     """Вернуть настройки из детерминированных значений окружения."""
     for name, value in TEST_ENV.items():
         monkeypatch.setenv(name, value)
-    return Settings.from_env()
+    monkeypatch.setenv("HEALTH_CHECKS_FILE", str(tmp_path / "health-checks.json"))
+    return AppSettings.from_env()
 
 
 @pytest.fixture
-def client(settings: Settings) -> TestClient:
+def client(settings: AppSettings) -> TestClient:
     """Вернуть тестовый клиент с изолированным экземпляром приложения."""
     return TestClient(create_app(settings))

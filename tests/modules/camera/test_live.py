@@ -6,8 +6,8 @@ import httpx
 from fastapi.testclient import TestClient
 
 from src.app import create_app
-from src.config import Settings
-from src.security import HLS_TOKEN_TYPE, create_token, decode_token
+from src.core.auth import HLS_TOKEN_TYPE, create_token, decode_token
+from src.settings import AppSettings
 from tests.conftest import TEST_PASSWORD
 
 MASTER_PLAYLIST = (
@@ -66,7 +66,7 @@ class FakeGo2RTC:
         return 200, {"content-type": "video/mp2t"}, body()
 
 
-def make_client(settings: Settings, fake: FakeGo2RTC) -> TestClient:
+def make_client(settings: AppSettings, fake: FakeGo2RTC) -> TestClient:
     """Собрать тестовый клиент с фиктивным go2rtc."""
     app = create_app(settings)
     app.state.go2rtc = fake
@@ -82,79 +82,79 @@ def access_headers(client: TestClient) -> dict[str, str]:
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
-def hls_query(settings: Settings) -> dict[str, str]:
+def hls_query(settings: AppSettings) -> dict[str, str]:
     """Вернуть query-параметры с коротким HLS-токеном."""
-    token = create_token(settings.hls_secret, "tester", HLS_TOKEN_TYPE, settings.hls_ttl)
+    token = create_token(settings.core.hls_secret, "tester", HLS_TOKEN_TYPE, settings.core.hls_ttl)
     return {"token": token}
 
 
-def test_live_token_returns_short_token(settings: Settings) -> None:
+def test_live_token_returns_short_token(settings: AppSettings) -> None:
     """Эндпоинт выдаёт HLS-токен с коротким сроком жизни."""
     client = make_client(settings, FakeGo2RTC())
-    response = client.get("/api/cam/live/token", headers=access_headers(client))
+    response = client.get("/api/mib/camera/live/token", headers=access_headers(client))
 
     assert response.status_code == 200
     body = response.json()
-    assert body["expires_in"] == settings.hls_ttl
-    assert decode_token(body["token"], settings.hls_secret, HLS_TOKEN_TYPE) == "tester"
-    assert body["url"].startswith("/api/cam/live/main.m3u8?token=")
+    assert body["expires_in"] == settings.core.hls_ttl
+    assert decode_token(body["token"], settings.core.hls_secret, HLS_TOKEN_TYPE) == "tester"
+    assert body["url"].startswith("/api/mib/camera/live/main.m3u8?token=")
 
 
-def test_master_playlist_is_rewritten(settings: Settings) -> None:
+def test_master_playlist_is_rewritten(settings: AppSettings) -> None:
     """Относительный URI мастер-плейлиста заменяется на наш маршрут."""
     fake = FakeGo2RTC()
     client = make_client(settings, fake)
     query = hls_query(settings)
-    response = client.get("/api/cam/live/main.m3u8", params=query)
+    response = client.get("/api/mib/camera/live/main.m3u8", params=query)
 
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
     assert (
-        f"/api/cam/live/hls/playlist.m3u8?id=abc123&token={query['token']}"
+        f"/api/mib/camera/live/hls/playlist.m3u8?id=abc123&token={query['token']}"
         in response.text
     )
     assert fake.sources == ["camera1_main"]
 
 
-def test_sub_playlist_uses_economical_source(settings: Settings) -> None:
+def test_sub_playlist_uses_economical_source(settings: AppSettings) -> None:
     """Экономный режим запрашивает субпоток."""
     fake = FakeGo2RTC()
     client = make_client(settings, fake)
-    response = client.get("/api/cam/live/sub.m3u8", params=hls_query(settings))
+    response = client.get("/api/mib/camera/live/sub.m3u8", params=hls_query(settings))
 
     assert response.status_code == 200
     assert fake.sources == ["camera1_sub"]
 
 
-def test_media_playlist_segments_are_rewritten(settings: Settings) -> None:
+def test_media_playlist_segments_are_rewritten(settings: AppSettings) -> None:
     """URI сегментов заменяются на маршрут нашего сервиса."""
     fake = FakeGo2RTC()
     client = make_client(settings, fake)
     query = hls_query(settings)
     response = client.get(
-        "/api/cam/live/hls/playlist.m3u8",
+        "/api/mib/camera/live/hls/playlist.m3u8",
         params={"id": "abc123", **query},
     )
 
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
     assert (
-        f"/api/cam/live/hls/segment.ts?id=abc123&n=1&token={query['token']}"
+        f"/api/mib/camera/live/hls/segment.ts?id=abc123&n=1&token={query['token']}"
         in response.text
     )
     assert (
-        f"/api/cam/live/hls/segment.ts?id=abc123&n=2&token={query['token']}"
+        f"/api/mib/camera/live/hls/segment.ts?id=abc123&n=2&token={query['token']}"
         in response.text
     )
     assert fake.playlist_ids == ["abc123"]
 
 
-def test_segment_is_proxied(settings: Settings) -> None:
+def test_segment_is_proxied(settings: AppSettings) -> None:
     """Сегмент отдаётся потоком с нужным типом контента."""
     fake = FakeGo2RTC()
     client = make_client(settings, fake)
     response = client.get(
-        "/api/cam/live/hls/segment.ts",
+        "/api/mib/camera/live/hls/segment.ts",
         params={"id": "abc123", "n": 1, **hls_query(settings)},
     )
 
@@ -165,31 +165,31 @@ def test_segment_is_proxied(settings: Settings) -> None:
     assert fake.segment_params == [{"id": "abc123", "n": 1}]
 
 
-def test_live_requires_token(settings: Settings) -> None:
+def test_live_requires_token(settings: AppSettings) -> None:
     """Live-плейлист отклоняет запрос без токена."""
     client = make_client(settings, FakeGo2RTC())
 
-    assert client.get("/api/cam/live/main.m3u8").status_code == 401
+    assert client.get("/api/mib/camera/live/main.m3u8").status_code == 401
 
 
-def test_hls_token_cannot_access_api(settings: Settings) -> None:
+def test_hls_token_cannot_access_api(settings: AppSettings) -> None:
     """HLS-токен не подходит для защищённых API-маршрутов."""
     client = make_client(settings, FakeGo2RTC())
-    token = create_token(settings.hls_secret, "tester", HLS_TOKEN_TYPE, settings.hls_ttl)
+    token = create_token(settings.core.hls_secret, "tester", HLS_TOKEN_TYPE, settings.core.hls_ttl)
 
     assert (
         client.get(
-            "/api/cam/events",
+            "/api/mib/camera/events",
             headers={"Authorization": f"Bearer {token}"},
         ).status_code
         == 401
     )
 
 
-def test_unavailable_upstream_returns_503(settings: Settings) -> None:
+def test_unavailable_upstream_returns_503(settings: AppSettings) -> None:
     """Недоступный go2rtc даёт понятный 503 вместо вечного спиннера."""
     client = make_client(settings, FakeGo2RTC(broken=True))
-    response = client.get("/api/cam/live/main.m3u8", params=hls_query(settings))
+    response = client.get("/api/mib/camera/live/main.m3u8", params=hls_query(settings))
 
     assert response.status_code == 503
     assert response.json() == {"detail": "Live stream unavailable"}

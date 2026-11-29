@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator
 
 import httpx
 
-from src.config import Settings
+from src.modules.camera.settings import CameraSettings
 
 CLIP_HEADERS = ("content-type", "content-range", "content-length", "accept-ranges")
 
@@ -14,7 +14,7 @@ CLIP_HEADERS = ("content-type", "content-range", "content-length", "accept-range
 class FrigateClient:
     """Небольшая асинхронная обёртка над вышестоящим HTTP API."""
 
-    def __init__(self, client: httpx.AsyncClient, settings: Settings) -> None:
+    def __init__(self, client: httpx.AsyncClient, settings: CameraSettings) -> None:
         """Сохранить общий HTTP-клиент и настройки сервиса."""
         self._client = client
         self._settings = settings
@@ -93,7 +93,7 @@ class FrigateClient:
 class Go2RTCClient:
     """Асинхронная обёртка над API go2rtc для HLS."""
 
-    def __init__(self, client: httpx.AsyncClient, settings: Settings) -> None:
+    def __init__(self, client: httpx.AsyncClient, settings: CameraSettings) -> None:
         """Сохранить общий HTTP-клиент и настройки сервиса."""
         self._client = client
         self._settings = settings
