@@ -1,0 +1,42 @@
+{
+  "checks": [
+    {
+      "name": "entry",
+      "type": "http",
+      "url": "http://127.0.0.1:2283/api/server/ping",
+      "expect_status": 200,
+      "timeout": 5.0
+    },
+    {
+      "name": "nginx",
+      "type": "systemd",
+      "unit": "nginx.service",
+      "timeout": 5.0
+    },
+    {
+      "name": "tailscale-watchdog",
+      "type": "systemd",
+      "unit": "tailscale-watchdog.timer",
+      "timeout": 5.0
+    },
+    {
+      "name": "immich",
+      "type": "docker",
+      "container": "immich_server",
+      "timeout": 5.0
+    },
+    {
+      "name": "frigate",
+      "type": "docker",
+      "container": "frigate",
+      "timeout": 5.0
+    },
+    {
+      "name": "data-disk",
+      "type": "disk",
+      "path": "/srv/data",
+      "min_free_bytes": 10737418240,
+      "cache_ttl": 300.0
+    }
+  ]
+}

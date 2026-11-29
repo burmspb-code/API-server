@@ -1,16 +1,39 @@
 [project]
 name = "api-server"
-version = "0.1.0"
-description = ""
+version = "1.0.0"
+description = "Small FastAPI service exposing camera status, events, live streams and profile control over HTTP."
 authors = [
-    {name = "Mikhail Burdukovsky",email = "burmspb@gmail.com"}
+    {name = "Mikhail Burdukovsky", email = "burmspb@gmail.com"}
 ]
 readme = "README.md"
-requires-python = "^3.14"
+requires-python = ">=3.13,<4.0"
 dependencies = [
+    "fastapi>=0.115,<1.0",
+    "uvicorn>=0.30,<1.0",
+    "httpx>=0.27,<1.0",
+    "paho-mqtt>=2.0,<3.0",
+    "pyjwt>=2.8,<3.0",
+    "python-dotenv>=1.0,<2.0",
 ]
 
+[tool.poetry]
+packages = [{ include = "src" }]
+
+[tool.poetry.group.dev.dependencies]
+pytest = ">=8,<10"
+ruff = ">=0.8"
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "D"]
+ignore = ["D203", "D213"]
