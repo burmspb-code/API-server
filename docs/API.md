@@ -1,66 +1,56 @@
 # HTTP API
 
-All paths are served by this application. Public deployment normally puts it
-behind a reverse proxy; the service itself listens on loopback only.
+Все пути обслуживаются этим приложением. Обычно сервис размещают за обратным прокси; сам он слушает только loopback-интерфейс.
 
-## Authentication
+## Аутентификация
 
-- `POST /api/mib/auth/login` accepts `{"username","password"}` and returns a
-  long-lived JWT (`token_type: bearer`, `expires_in` in seconds).
-- Protected endpoints expect `Authorization: Bearer <access_token>`.
-- Media endpoints cannot receive headers from video/image widgets, so they
-  also accept a short-lived token in the `token` query parameter. A media/HLS
-  token cannot be used for regular API calls.
-- Rate limits: 5 logins per minute per IP, 60 requests per minute per token.
+- `POST /api/mib/auth/login` принимает `{"username","password"}` и возвращает долгоживущий JWT (`token_type: bearer`, `expires_in` в секундах).
+- Защищённые эндпоинты ожидают `Authorization: Bearer <access_token>`.
+- Медиа-эндпоинты не могут получать заголовки от видео- и image-виджетов, поэтому дополнительно принимают короткоживущий токен в параметре `token` query-строки. Медиа- и HLS-токен нельзя использовать для обычных вызовов API.
+- Ограничения: 5 входов в минуту с IP и 60 запросов в минуту на токен.
 
-## Endpoints
+## Эндпоинты
 
-| Method | Path | Auth | Description |
+| Метод | Путь | Авторизация | Назначение |
 |---|---|---|---|
-| GET | `/api/mib/health` | no | Service self-check: `status`, `version`, `time` |
-| GET | `/api/mib/health/checks` | token | List configured server checks |
-| GET | `/api/mib/health/checks/<name>` | token | Run exactly one check; 503 when degraded |
-| POST | `/api/mib/auth/login` | no | Issue an access token |
-| GET | `/api/mib/camera/status` | token | Camera, profile and queue summary |
-| GET | `/api/mib/camera/events` | token | Alarm event list |
-| GET | `/api/mib/camera/events/{id}/snapshot.jpg` | query token | Event snapshot (JPEG) |
-| GET | `/api/mib/camera/events/{id}/clip.mp4` | query token | Event clip with `Range` support |
-| GET | `/api/mib/camera/live/token` | token | Issue a short-lived HLS token |
-| GET | `/api/mib/camera/live/main.m3u8` | query token | Main stream master playlist |
-| GET | `/api/mib/camera/live/sub.m3u8` | query token | Economical stream master playlist |
-| GET | `/api/mib/camera/live/hls/playlist.m3u8` | query token | Media playlist proxy |
-| GET | `/api/mib/camera/live/hls/segment.ts` | query token | Media segment proxy |
-| POST | `/api/mib/camera/control` | token | Set profile: `armed` or `disarmed` |
+| GET | `/api/mib/health` | нет | Self-check сервиса: `status`, `version`, `time` |
+| GET | `/api/mib/health/checks` | токен | Список настроенных проверок сервера |
+| GET | `/api/mib/health/checks/<name>` | токен | Выполнить только одну проверку; 503 при провале |
+| POST | `/api/mib/auth/login` | нет | Выдать токен доступа |
+| GET | `/api/mib/camera/status` | токен | Сводка по камере, профилю и очереди |
+| GET | `/api/mib/camera/events` | токен | Список тревожных событий |
+| GET | `/api/mib/camera/events/{id}/snapshot.jpg` | токен в query | Снимок события (JPEG) |
+| GET | `/api/mib/camera/events/{id}/clip.mp4` | токен в query | Клип с поддержкой `Range` |
+| GET | `/api/mib/camera/live/token` | токен | Выдать короткий HLS-токен |
+| GET | `/api/mib/camera/live/main.m3u8` | токен в query | Master-плейлист основного потока |
+| GET | `/api/mib/camera/live/sub.m3u8` | токен в query | Master-плейлист экономного потока |
+| GET | `/api/mib/camera/live/hls/playlist.m3u8` | токен в query | Прокси медиа-плейлиста |
+| GET | `/api/mib/camera/live/hls/segment.ts` | токен в query | Прокси сегмента |
+| POST | `/api/mib/camera/control` | токен | Установить профиль: `armed` или `disarmed` |
 
-## Conventions
+## Соглашения
 
-- All responses are JSON except binary media; errors use `{"detail": "..."}`.
-- `limit` on `/events` is hard-capped at `MAX_EVENTS_LIMIT`; events are sorted by
-  time descending and can be filtered with `before`.
-- Media is streamed without transcoding. Clips support `Range` requests and
-  return `206 Partial Content` when applicable.
-- HLS playlists are rewritten so relative upstream URIs point back to this
-  service and carry the short-lived token.
-- Live responses use `Cache-Control: no-store`.
-- Server checks are configured in a JSON file; each entry creates its own
-  endpoint. Supported types: `http`, `systemd`, `docker`, `disk`.
-- CORS is optional: `CORS_ORIGINS` is empty by default, so no browser policy is
-  added. Set a comma-separated origin list to enable `CORSMiddleware`.
+- Все ответы — JSON, кроме бинарных медиа; ошибки имеют вид `{"detail": "..."}`.
+- `limit` в `/events` жёстко ограничен `MAX_EVENTS_LIMIT`; события сортируются по времени по убыванию и фильтруются параметром `before`.
+- Медиа передаётся без перекодирования. Клипы поддерживают `Range` и возвращают `206 Partial Content`.
+- HLS-плейлисты перезаписываются: относительные URI источника заменяются на адреса этого сервиса с коротким токеном.
+- Live-ответы используют `Cache-Control: no-store`.
+- Проверки сервера описываются в JSON-файле; каждая запись создаёт отдельный эндпоинт. Поддерживаемые типы: `http`, `systemd`, `docker`, `disk`.
+- CORS настраивается переменной `CORS_ORIGINS`: по умолчанию пусто, middleware не подключается. Список origin через запятую включает `CORSMiddleware`.
 
-## Status codes
+## Коды ответов
 
-| Code | Meaning |
+| Код | Значение |
 |---|---|
-| 200 | Success |
-| 206 | Partial content for a ranged clip |
-| 401 | Missing, invalid, expired or wrong-type token |
-| 404 | Missing media, expired event or unknown segment |
-| 422 | Invalid request body |
-| 429 | Rate limit exceeded |
-| 502 | Upstream service unavailable |
-| 503 | Live/check/control dependency unavailable |
+| 200 | Успех |
+| 206 | Частичный ответ для запроса `Range` |
+| 401 | Отсутствует, недействителен, истёк токен либо токен другого типа |
+| 404 | Нет медиа, событие устарело или сегмент не найден |
+| 422 | Неверное тело запроса |
+| 429 | Превышен лимит частоты запросов |
+| 502 | Недоступен вышестоящий сервис |
+| 503 | Недоступна зависимость live, проверки или управления |
 
-## Adding endpoints
+## Добавление эндпоинтов
 
-New public sections belong under `/api/mib/<module>/...`. See
-[MODULES.md](MODULES.md) for the module contract and registration rule.
+Новые публичные разделы размещаются под `/api/mib/<module>/...`. Контракт модуля и правило регистрации описаны в [MODULES.md](MODULES.md).
