@@ -42,6 +42,7 @@ class Settings:
     go2rtc_base_url: str
     frigate_timeout: float
     go2rtc_timeout: float
+    hls_read_timeout: float
     mqtt_host: str
     mqtt_port: int
     mqtt_topic: str
@@ -73,6 +74,7 @@ class Settings:
             go2rtc_base_url=_env("GO2RTC_BASE_URL").rstrip("/"),
             frigate_timeout=_env_float("FRIGATE_TIMEOUT", 5.0),
             go2rtc_timeout=_env_float("GO2RTC_TIMEOUT", 10.0),
+            hls_read_timeout=_env_float("HLS_READ_TIMEOUT", 30.0),
             mqtt_host=_env("MQTT_HOST"),
             mqtt_port=_env_int("MQTT_PORT", 1883),
             mqtt_topic=_env("MQTT_TOPIC", "frigate/profile/set"),

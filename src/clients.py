@@ -88,3 +88,72 @@ class FrigateClient:
                 await response.aclose()
 
         return response.status_code, response_headers, body()
+
+
+class Go2RTCClient:
+    """Асинхронная обёртка над API go2rtc для HLS."""
+
+    def __init__(self, client: httpx.AsyncClient, settings: Settings) -> None:
+        """Сохранить общий HTTP-клиент и настройки сервиса."""
+        self._client = client
+        self._settings = settings
+
+    def _timeout(self) -> httpx.Timeout:
+        """Вернуть таймауты go2rtc с увеличенным чтением для HLS."""
+        return httpx.Timeout(
+            connect=self._settings.go2rtc_timeout,
+            read=self._settings.hls_read_timeout,
+            write=self._settings.go2rtc_timeout,
+            pool=self._settings.go2rtc_timeout,
+        )
+
+    async def get_master_playlist(self, src: str) -> str:
+        """Вернуть мастер-плейлист указанного потока."""
+        response = await self._client.get(
+            f"{self._settings.go2rtc_base_url}/api/stream.m3u8",
+            params={"src": src},
+            timeout=self._timeout(),
+        )
+        response.raise_for_status()
+        return response.text
+
+    async def get_media_playlist(self, params: dict[str, str]) -> str:
+        """Вернуть медиа-плейлист по идентификатору потока."""
+        response = await self._client.get(
+            f"{self._settings.go2rtc_base_url}/hls/playlist.m3u8",
+            params=params,
+            timeout=self._timeout(),
+        )
+        response.raise_for_status()
+        return response.text
+
+    async def stream_segment(
+        self,
+        params: dict[str, str | int],
+    ) -> tuple[int, dict[str, str], AsyncIterator[bytes]]:
+        """Открыть поток сегмента и вернуть статус, заголовки и итератор байтов."""
+        request = self._client.build_request(
+            "GET",
+            f"{self._settings.go2rtc_base_url}/hls/segment.ts",
+            params=params,
+        )
+        response = await self._client.send(
+            request,
+            stream=True,
+            timeout=self._timeout(),
+        )
+        response_headers = {
+            name: response.headers[name]
+            for name in CLIP_HEADERS
+            if name in response.headers
+        }
+
+        async def body() -> AsyncIterator[bytes]:
+            """Отдавать байты сегмента и закрыть ответ по завершении."""
+            try:
+                async for chunk in response.aiter_bytes():
+                    yield chunk
+            finally:
+                await response.aclose()
+
+        return response.status_code, response_headers, body()

@@ -51,7 +51,10 @@ poetry run pytest -q
 | GET | `/api/cam/events/{id}/snapshot.jpg` | token | Event snapshot |
 | GET | `/api/cam/events/{id}/clip.mp4` | token | Event clip with Range support |
 | GET | `/api/cam/live/token` | token | Short-lived HLS token |
+| GET | `/api/cam/live/token` | token | Issue a short-lived HLS token |
 | GET | `/api/cam/live/{quality}.m3u8` | query token | Live HLS playlist |
+| GET | `/api/cam/live/hls/playlist.m3u8` | query token | Media playlist proxy |
+| GET | `/api/cam/live/hls/segment.ts` | query token | Media segment proxy |
 | POST | `/api/cam/control` | token | Change profile |
 
 ## Notes

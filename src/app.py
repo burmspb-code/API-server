@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
-from urllib.parse import quote
+from urllib.parse import parse_qsl, quote, urlencode, urlsplit
 
 import httpx
 import jwt
@@ -15,12 +15,13 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 
 from src import __version__
-from src.clients import FrigateClient
+from src.clients import FrigateClient, Go2RTCClient
 from src.config import Settings
 from src.files import QueueCache, cached_queue_size, read_profile
 from src.rate_limit import RateLimiter
 from src.security import (
     ACCESS_TOKEN_TYPE,
+    HLS_TOKEN_TYPE,
     MEDIA_TOKEN_TYPE,
     create_token,
     decode_token,
@@ -53,6 +54,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     client = httpx.AsyncClient()
     app.state.http_client = client
     app.state.frigate = FrigateClient(client, settings)
+    app.state.go2rtc = Go2RTCClient(client, settings)
     app.state.queue_cache = {}
     yield
     await client.aclose()
@@ -66,6 +68,11 @@ def current_settings(request: Request) -> Settings:
 def get_frigate(request: Request) -> FrigateClient:
     """Вернуть клиент вышестоящего API, прикреплённый к приложению."""
     return request.app.state.frigate
+
+
+def get_go2rtc(request: Request) -> Go2RTCClient:
+    """Вернуть клиент go2rtc, прикреплённый к приложению."""
+    return request.app.state.go2rtc
 
 
 def _unauthorized(detail: str = "Not authenticated") -> HTTPException:
@@ -82,6 +89,24 @@ def _is_stale(event: dict, retention_days: int) -> bool:
     start = float(event.get("start_time", 0.0))
     cutoff = datetime.now().astimezone().timestamp() - retention_days * 86400
     return start < cutoff
+
+
+def _rewrite_playlist(text: str, target: str, token: str) -> str:
+    """Переписать относительные URI плейлиста на маршруты нашего сервиса."""
+    lines: list[str] = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            lines.append(line)
+            continue
+        parts = urlsplit(stripped)
+        if not parts.path.lstrip("/").startswith("hls/"):
+            lines.append(line)
+            continue
+        query = dict(parse_qsl(parts.query, keep_blank_values=True))
+        query["token"] = token
+        lines.append(f"{target}?{urlencode(query)}")
+    return "\n".join(lines) + "\n"
 
 
 def require_user(
@@ -123,6 +148,41 @@ def authenticate_media(
         except jwt.PyJWTError as exc:
             raise _unauthorized("Invalid media token") from exc
         key = f"media:{query_token}"
+    else:
+        if credentials is None:
+            raise _unauthorized()
+        try:
+            subject = decode_token(
+                credentials.credentials,
+                settings.jwt_secret,
+                ACCESS_TOKEN_TYPE,
+            )
+        except jwt.PyJWTError as exc:
+            raise _unauthorized("Invalid or expired token") from exc
+        key = f"token:{credentials.credentials}"
+
+    limiter: RateLimiter = request.app.state.request_limiter
+    if not limiter.check(key, 60, 60.0):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many requests",
+        )
+    return subject
+
+
+def authenticate_hls(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    settings: Settings = Depends(current_settings),
+) -> str:
+    """Проверить HLS-токен из query или Bearer-токен доступа."""
+    query_token = request.query_params.get("token")
+    if query_token:
+        try:
+            subject = decode_token(query_token, settings.hls_secret, HLS_TOKEN_TYPE)
+        except jwt.PyJWTError as exc:
+            raise _unauthorized("Invalid HLS token") from exc
+        key = f"hls:{query_token}"
     else:
         if credentials is None:
             raise _unauthorized()
@@ -333,6 +393,109 @@ async def event_clip(
         status_code=upstream_status,
         headers=headers,
         media_type=headers.get("content-type", "video/mp4"),
+    )
+
+
+@router.get("/api/cam/live/token")
+def live_token(
+    settings: Settings = Depends(current_settings),
+    user: str = Depends(require_user),
+) -> dict[str, object]:
+    """Выдать короткоживущий токен и URL основного потока."""
+    token = create_token(
+        settings.hls_secret,
+        user,
+        HLS_TOKEN_TYPE,
+        settings.hls_ttl,
+    )
+    return {
+        "token": token,
+        "expires_in": settings.hls_ttl,
+        "url": f"/api/cam/live/main.m3u8?token={token}",
+    }
+
+
+@router.get("/api/cam/live/main.m3u8")
+@router.get("/api/cam/live/sub.m3u8")
+async def live_master(
+    request: Request,
+    user: str = Depends(authenticate_hls),
+    settings: Settings = Depends(current_settings),
+) -> Response:
+    """Проксировать мастер-плейлист go2rtc и переписать его URI."""
+    quality = "main" if request.url.path.endswith("main.m3u8") else "sub"
+    src = f"{settings.camera_name}_{quality}"
+    try:
+        playlist = await get_go2rtc(request).get_master_playlist(src)
+    except httpx.HTTPError as exc:
+        raise HTTPException(503, "Live stream unavailable") from exc
+    token = request.query_params.get("token")
+    if token is None:
+        token = create_token(settings.hls_secret, user, HLS_TOKEN_TYPE, settings.hls_ttl)
+    content = _rewrite_playlist(
+        playlist,
+        "/api/cam/live/hls/playlist.m3u8",
+        token,
+    )
+    return Response(
+        content=content,
+        media_type="application/vnd.apple.mpegurl",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.get("/api/cam/live/hls/playlist.m3u8")
+async def live_playlist(
+    request: Request,
+    playlist_id: str = Query(..., alias="id"),
+    user: str = Depends(authenticate_hls),
+    settings: Settings = Depends(current_settings),
+) -> Response:
+    """Проксировать медиа-плейлист go2rtc и переписать URI сегментов."""
+    try:
+        playlist = await get_go2rtc(request).get_media_playlist({"id": playlist_id})
+    except httpx.HTTPError as exc:
+        raise HTTPException(503, "Live stream unavailable") from exc
+    token = request.query_params.get("token")
+    if token is None:
+        token = create_token(settings.hls_secret, user, HLS_TOKEN_TYPE, settings.hls_ttl)
+    content = _rewrite_playlist(
+        playlist,
+        "/api/cam/live/hls/segment.ts",
+        token,
+    )
+    return Response(
+        content=content,
+        media_type="application/vnd.apple.mpegurl",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.get("/api/cam/live/hls/segment.ts")
+async def live_segment(
+    request: Request,
+    playlist_id: str = Query(..., alias="id"),
+    n: int = Query(..., ge=0),
+    user: str = Depends(authenticate_hls),
+    settings: Settings = Depends(current_settings),
+) -> StreamingResponse:
+    """Передать сегмент HLS потоком без перекодирования."""
+    try:
+        upstream_status, headers, body = await get_go2rtc(request).stream_segment(
+            {"id": playlist_id, "n": n},
+        )
+    except httpx.HTTPError as exc:
+        raise HTTPException(503, "Live stream unavailable") from exc
+    if upstream_status == 404:
+        raise HTTPException(404, "Segment not available")
+    if upstream_status != 200:
+        raise HTTPException(503, "Live stream unavailable")
+    headers["Cache-Control"] = "no-store"
+    return StreamingResponse(
+        body,
+        status_code=upstream_status,
+        headers=headers,
+        media_type=headers.get("content-type", "video/mp2t"),
     )
 
 
