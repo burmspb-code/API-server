@@ -56,6 +56,7 @@ poetry run pytest -q
 | GET | `/api/mib/camera/live/{quality}.m3u8` | query token | Live HLS playlist |
 | GET | `/api/mib/camera/live/hls/playlist.m3u8` | query token | Media playlist proxy |
 | GET | `/api/mib/camera/live/hls/segment.ts` | query token | Media segment proxy |
+| POST | `/api/mib/camera/control` | token | Change profile (`armed` / `disarmed`) |
 
 ## Notes
 

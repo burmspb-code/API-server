@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime
+from typing import Literal
 from urllib.parse import quote
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response, StreamingResponse
+from pydantic import BaseModel
 
 from src.core.auth import (
     HLS_TOKEN_TYPE,
@@ -22,9 +25,24 @@ from src.core.config import CoreSettings
 from src.modules.camera.clients import FrigateClient, Go2RTCClient
 from src.modules.camera.files import QueueCache, cached_queue_size, read_profile
 from src.modules.camera.hls import rewrite_playlist
+from src.modules.camera.mqtt import MqttClient, MqttError
 from src.modules.camera.settings import CameraSettings
 
 router = APIRouter(prefix="/api/mib")
+
+
+class ControlRequest(BaseModel):
+    """Команда управления профилем камеры."""
+
+    profile: Literal["armed", "disarmed"]
+
+
+class ControlResponse(BaseModel):
+    """Подтверждённое состояние профиля."""
+
+    profile: str
+    ok: bool = True
+    changed_at: float
 
 
 def camera_settings(request: Request) -> CameraSettings:
@@ -46,6 +64,14 @@ def get_go2rtc(request: Request) -> Go2RTCClient:
     if override is not None:
         return override
     return Go2RTCClient(request.app.state.http_client, camera_settings(request))
+
+
+def get_mqtt(request: Request) -> MqttClient:
+    """Вернуть MQTT-клиент, при необходимости с тестовой заглушкой."""
+    override = getattr(request.app.state, "mqtt", None)
+    if override is not None:
+        return override
+    return MqttClient(camera_settings(request))
 
 
 def _is_stale(event: dict, retention_days: int) -> bool:
@@ -313,3 +339,26 @@ async def live_segment(
         headers=headers,
         media_type=headers.get("content-type", "video/mp2t"),
     )
+
+
+@router.post("/camera/control", response_model=ControlResponse)
+async def control_profile(
+    payload: ControlRequest,
+    request: Request,
+    user: str = Depends(require_user),
+    settings: CameraSettings = Depends(camera_settings),
+) -> ControlResponse:
+    """Отправить команду профиля и подтвердить её через файл состояния."""
+    try:
+        await asyncio.to_thread(get_mqtt(request).publish, payload.profile)
+    except MqttError as exc:
+        raise HTTPException(503, "Control unavailable") from exc
+
+    await asyncio.sleep(settings.profile_settle_seconds)
+    try:
+        profile, changed_at = read_profile(settings.profiles_path)
+    except (OSError, KeyError, ValueError) as exc:
+        raise HTTPException(503, "Profile state unavailable") from exc
+    if profile != payload.profile:
+        raise HTTPException(503, "Profile confirmation failed")
+    return ControlResponse(profile=profile, ok=True, changed_at=changed_at)

@@ -16,6 +16,7 @@
 | GET | `/api/mib/camera/live/{main\|sub}.m3u8` | мастер-плейлист с переписанными URI |
 | GET | `/api/mib/camera/live/hls/playlist.m3u8` | медиа-плейлист |
 | GET | `/api/mib/camera/live/hls/segment.ts` | сегмент HLS |
+| POST | `/api/mib/camera/control` | смена профиля `armed` / `disarmed` |
 
 Все эндпоинты, кроме публичных служебных, требуют токен. Для медиа используется отдельный короткоживущий токен в query.
 

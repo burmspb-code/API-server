@@ -24,13 +24,14 @@ created: 2026-11-29
 - Шаг 3 (live): короткий HLS-токен, main/sub, перезапись относительных URI, прокси сегментов с `no-store`, 503 при недоступности источника.
 - Docstrings переведены на русский; AST-аудит — 0 пропусков.
 - ТЗ: `docs/ТЗ-проекта.md` (целевая архитектура) и `docs/ТЗ-nginx.md` (ожидаемые ответы nginx). Проверка перенастроенного nginx выполнена: `/api/mib/*` даёт 502 до деплоя сервиса, Immich отвечает по обоим адресам.
-- Refactoring: выделен `src/core`, модули `health` и `camera` перенесены в `src/modules/`, добавлены реестр, агрегатор настроек, `docs/MODULES.md`, инструкции модулей и пример конфигурации проверок. Health получил отдельные эндпоинты для каждой проверки. 31 тест зелёный.
+- Refactoring: выделен `src/core`, модули `health` и `camera` перенесены в `src/modules/`, добавлены реестр, агрегатор настроек, `docs/MODULES.md`, инструкции модулей и пример конфигурации проверок. Health получил отдельные эндпоинты для каждой проверки.
+- Шаг 4 (управление): MQTT publish в `frigate/profile/set` (`qos=1`, `retain=false`), пауза, подтверждение через `.profiles`, `changed_at` из `last_activated[active]`, 503 при недоступности брокера или неподтверждённой смене; 36 тестов зелёные.
 
 ## Блокировка
 Нет. Команды на сервере (перенос кода, systemd, проверки) выполняет пользователь по нашим инструкциям.
 
 ## Следующий шаг
-Шаг 4: MQTT publish в `frigate/profile/set`, пауза 0,7 с, чтение `.profiles`, ответ с `changed_at`, 503 при недоступности — внутри модуля `camera`.
+Финальная приёмка: деплой на `mib-server`, маскировка `token` в логах, решение по CORS, проверки из `docs/ТЗ-nginx.md`, обновление внешних документов в `MIB_server`.
 
 ## Файлы
 - `pyproject.toml`, `README.md`, `.env.example`, `.gitignore`
@@ -38,9 +39,9 @@ created: 2026-11-29
 - `src/core/__init__.py`, `src/core/config.py`, `src/core/auth.py`, `src/core/errors.py`, `src/core/http.py`, `src/core/modules.py`, `src/core/rate_limit.py`
 - `src/modules/__init__.py`
 - `src/modules/health/__init__.py`, `settings.py`, `routes.py`, `README.md`, `checks/`
-- `src/modules/camera/__init__.py`, `settings.py`, `routes.py`, `clients.py`, `files.py`, `hls.py`, `README.md`
+- `src/modules/camera/__init__.py`, `settings.py`, `routes.py`, `clients.py`, `files.py`, `hls.py`, `mqtt.py`, `README.md`
 - `config/health-checks.example.json`
-- `tests/conftest.py`, `tests/core/`, `tests/modules/health/`, `tests/modules/camera/`
+- `tests/conftest.py`, `tests/core/`, `tests/modules/health/`, `tests/modules/camera/` (включая `test_control.py`)
 - `docs/MODULES.md`, `docs/ТЗ-проекта.md`, `docs/ТЗ-nginx.md`
 
 ## Затронутые темы
