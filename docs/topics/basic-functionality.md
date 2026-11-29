@@ -28,13 +28,16 @@ created: 2026-11-29
 - ТЗ: `docs/ТЗ-проекта.md` (целевая архитектура) и `docs/ТЗ-nginx.md` (ожидаемые ответы nginx). Проверка перенастроенного nginx выполнена: `/api/mib/*` даёт 502 до деплоя сервиса, Immich отвечает по обоим адресам.
 - Refactoring: выделен `src/core`, модули `health` и `camera` перенесены в `src/modules/`, добавлены реестр, агрегатор настроек, `docs/MODULES.md`, инструкции модулей и пример конфигурации проверок. Health получил отдельные эндпоинты для каждой проверки.
 - Шаг 4 (управление): MQTT publish в `frigate/profile/set` (`qos=1`, `retain=false`), пауза, подтверждение через `.profiles`, `changed_at` из `last_activated[active]`, 503 при недоступности брокера или неподтверждённой смене.
-- Проверки health закрыты токеном; добавлены зоны `limit_req` в ТЗ nginx. Реализована маскировка `token` в access-логах: фильтр `uvicorn.access` и `map` для nginx; 41 тест зелёный.
+- Проверки health закрыты токеном; добавлены зоны `limit_req` в ТЗ nginx. Реализована маскировка `token` в логах: фильтр `uvicorn.access`; nginx логирует `$uri` без query. 44 теста зелёные.
+- Деплой на `mib-server` выполнен: `mib-api-server.service` активен, `/api/mib/health` → 200, камера без токена → 401, Immich ping → pong, live-плейлист переписан, raw-токенов в логах нет.
+- Документация приведена в порядок: `docs/API.md` (публичный справочник), `docs/private/API-эндпоинты.md` (подробная локальная), обновлены ТЗ и документы MIB_server под новые пути.
+- Итоговые правки: статус `docs/ТЗ-проекта.md` обновлён на «реализовано», приватный README переведён на ветку `main` (проверено на сервере: `950d31b`), в `MIB_server/docs/immich.txt` текущие адреса заменены на `entry.mibdev.crazedns.ru` при сохранении исторических упоминаний. Все коммиты запушены в `develop`; в `MIB_server` коммит локальный (удалённого репозитория нет).
 
 ## Блокировка
 Нет. Команды на сервере (перенос кода, systemd, проверки) выполняет пользователь по нашим инструкциям.
 
 ## Следующий шаг
-Финальная приёмка: деплой на `mib-server`, маскировка `token` в логах, решение по CORS, проверки из `docs/ТЗ-nginx.md`, обновление внешних документов в `MIB_server`.
+Проверить мобильное приложение на реальном телефоне: логин, live `camera1_main`, снимки/клипы и `/api/mib/camera/control`. После этого тему можно закрывать.
 
 ## Файлы
 - `pyproject.toml`, `README.md`, `.env.example`, `.gitignore`
@@ -45,7 +48,8 @@ created: 2026-11-29
 - `src/modules/camera/__init__.py`, `settings.py`, `routes.py`, `clients.py`, `files.py`, `hls.py`, `mqtt.py`, `README.md`
 - `config/health-checks.example.json`
 - `tests/conftest.py`, `tests/core/`, `tests/modules/health/`, `tests/modules/camera/` (включая `test_control.py`)
-- `docs/MODULES.md`, `docs/ТЗ-проекта.md`, `docs/ТЗ-nginx.md`
+- `docs/API.md`, `docs/MODULES.md`, `docs/ТЗ-проекта.md`, `docs/ТЗ-nginx.md`
+- `docs/private/API-эндпоинты.md` (локально, не в git)
 
 ## Затронутые темы
 - _нет пересечений по файлам_

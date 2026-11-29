@@ -1,64 +1,67 @@
-# API Server
+# API-сервер
 
-A small FastAPI service that gives client applications one public HTTP API for
-camera data and server status. It talks to an upstream video API, an MQTT
-broker and a stream source, and exposes:
+Небольшой сервис на FastAPI, который предоставляет клиентским приложениям единый публичный HTTP API для данных камеры и статуса сервера. Сервис обращается к вышестоящему видео API, MQTT-брокеру и источнику потока и предоставляет:
 
-- a health endpoint for monitoring;
-- token-based login;
-- a camera status summary;
-- alarm events with snapshots and video clips;
-- live HLS streams with short-lived tokens;
-- simple profile control commands.
+- проверку состояния для мониторинга;
+- вход с получением токена;
+- сводку по камере;
+- тревожные события со снимками и клипами;
+- live HLS-потоки с короткоживущими токенами;
+- команды управления профилем.
 
-The service never transcodes media: bytes are streamed directly from the
-upstream source. It listens only on `127.0.0.1:8000` and is meant to sit behind
-a reverse proxy.
+Сервис никогда не перекодирует медиа: байты передаются напрямую от источника. Он слушает только `127.0.0.1:8000` и предназначен для работы за обратным прокси.
 
-## Requirements
+## Архитектура
 
-- Python 3.13 or newer
+Общая инфраструктура находится в `src/core`: конфигурация, аутентификация, ограничение частоты запросов, HTTP-клиент и логирование. Задачи сервера размещены в независимых пакетах `src/modules`; сейчас это `health` и `camera`. Модули зависят только от `core` и не знают друг о друге. Список модулей хранится в реестре, и приложение собирается автоматически из него.
+
+## Требования
+
+- Python 3.13 или новее
 - Poetry 2.x
 
-## Install and run
+## Установка и запуск
 
 ```bash
 poetry install
 poetry run uvicorn src.main:app --host 127.0.0.1 --port 8000
 ```
 
-## Configuration
+## Конфигурация
 
-All secrets and deployment-specific values are read from environment
-variables. Copy `.env.example` to `.env` and fill in your own values. The
-`.env` file is ignored by git and must never be committed.
+Все секреты и параметры развёртывания читаются из переменных окружения. Скопируйте `.env.example` в `.env` и заполните свои значения. Файл `.env` игнорируется git и не должен попадать в репозиторий.
 
-## Quality checks
+## Проверки качества
 
 ```bash
 poetry run ruff check .
 poetry run pytest -q
 ```
 
-## API overview
+## Документация
 
-| Method | Path | Auth | Purpose |
+- [Справочник по API](docs/API.md) — эндпоинты, аутентификация и коды ответов.
+- [Руководство по модулям](docs/MODULES.md) — контракт и правило подключения нового модуля.
+- [Целевая архитектура](docs/ТЗ-проекта.md) — слои, соглашения и критерии готовности.
+
+## Обзор API
+
+| Метод | Путь | Авторизация | Назначение |
 |---|---|---|---|
-| GET | `/api/mib/health` | no | Service health |
-| GET | `/api/mib/health/checks` | token | Configured server checks |
-| GET | `/api/mib/health/checks/<name>` | token | Run one check (503 when degraded) |
-| POST | `/api/mib/auth/login` | no | Issue an access token |
-| GET | `/api/mib/camera/status` | token | Camera status summary |
-| GET | `/api/mib/camera/events` | token | Alarm event list |
-| GET | `/api/mib/camera/events/{id}/snapshot.jpg` | query token | Event snapshot |
-| GET | `/api/mib/camera/events/{id}/clip.mp4` | query token | Event clip with Range support |
-| GET | `/api/mib/camera/live/token` | token | Issue a short-lived HLS token |
-| GET | `/api/mib/camera/live/{quality}.m3u8` | query token | Live HLS playlist |
-| GET | `/api/mib/camera/live/hls/playlist.m3u8` | query token | Media playlist proxy |
-| GET | `/api/mib/camera/live/hls/segment.ts` | query token | Media segment proxy |
-| POST | `/api/mib/camera/control` | token | Change profile (`armed` / `disarmed`) |
+| GET | `/api/mib/health` | нет | Состояние сервиса |
+| GET | `/api/mib/health/checks` | токен | Настроенные проверки сервера |
+| GET | `/api/mib/health/checks/<name>` | токен | Выполнить одну проверку; 503 при провале |
+| POST | `/api/mib/auth/login` | нет | Выдать токен доступа |
+| GET | `/api/mib/camera/status` | токен | Сводка по камере |
+| GET | `/api/mib/camera/events` | токен | Список тревожных событий |
+| GET | `/api/mib/camera/events/{id}/snapshot.jpg` | токен в query | Снимок события |
+| GET | `/api/mib/camera/events/{id}/clip.mp4` | токен в query | Клип с поддержкой `Range` |
+| GET | `/api/mib/camera/live/token` | токен | Выдать короткий HLS-токен |
+| GET | `/api/mib/camera/live/{quality}.m3u8` | токен в query | Master-плейлист live |
+| GET | `/api/mib/camera/live/hls/playlist.m3u8` | токен в query | Прокси медиа-плейлиста |
+| GET | `/api/mib/camera/live/hls/segment.ts` | токен в query | Прокси сегмента |
+| POST | `/api/mib/camera/control` | токен | Смена профиля (`armed` / `disarmed`) |
 
-## Notes
+## Примечания
 
-New public sections belong under `/api/mib/` so they cannot clash with other
-APIs served by the same host. No credentials are stored in this repository.
+Новые публичные разделы добавляются под `/api/mib/`, чтобы не пересекаться с другими API на том же хосте. Никакие учётные данные не хранятся в этом репозитории.
