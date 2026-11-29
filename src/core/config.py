@@ -38,6 +38,7 @@ class CoreSettings:
     hls_secret: str
     hls_ttl: int
     log_level: str
+    cors_origins: tuple[str, ...]
 
     @classmethod
     def from_env(cls) -> CoreSettings:
@@ -52,4 +53,9 @@ class CoreSettings:
             hls_secret=env_str("HLS_TOKEN_SECRET"),
             hls_ttl=env_int("HLS_TOKEN_TTL", 300),
             log_level=env_str("LOG_LEVEL", "INFO"),
+            cors_origins=tuple(
+                origin.strip()
+                for origin in os.getenv("CORS_ORIGINS", "").split(",")
+                if origin.strip()
+            ),
         )

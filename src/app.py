@@ -1,6 +1,7 @@
 """Точка сборки приложения из ядра и подключённых модулей."""
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from src import __version__
 from src.core.auth import router as auth_router
@@ -27,6 +28,13 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     app.state.request_limiter = RateLimiter()
     app.state.queue_cache = {}
     app.state.health_checks = {}
+    if current.core.cors_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=list(current.core.cors_origins),
+            allow_methods=["GET", "POST"],
+            allow_headers=["Authorization", "Content-Type"],
+        )
     app.include_router(auth_router)
     for module in MODULES:
         app.include_router(module.router)

@@ -17,6 +17,7 @@ created: 2026-11-29
 - Контракт модуля — `Protocol` + `ModuleSpec`, без абстрактного наследования; модули импортируют только `src.core` и не знают друг о друге.
 - Docstrings новых функций, методов, properties и классов — на русском языке; правило добавлено в глобальный `C:\My_projects\_agent-kit\AGENTS.md` и локальный `AGENTS.md`.
 - Публичным остаётся только дешёвый `/api/mib/health` и логин; дорогие `/api/mib/health/checks/...` требуют токен. От flood'а защищает `limit_req` в nginx плюс app-level rate limits.
+- CORS настраивается `CORS_ORIGINS`: по умолчанию пусто и middleware не подключается (нативный клиент, один origin); при необходимости — список origin через запятую.
 
 ## Сделано
 - Шаг 0 (подготовка): исправлен `pyproject.toml`, добавлены зависимости и dev-инструменты, созданы `README.md`, `.env.example`, сгенерирован локальный `.env`, личные заметки в `docs/private/`.
