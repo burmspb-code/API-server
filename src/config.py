@@ -47,6 +47,7 @@ class Settings:
     mqtt_topic: str
     mqtt_timeout: float
     profile_settle_seconds: float
+    camera_name: str
     profiles_path: Path
     state_path: Path
     pending_path: Path
@@ -77,6 +78,7 @@ class Settings:
             mqtt_topic=_env("MQTT_TOPIC", "frigate/profile/set"),
             mqtt_timeout=_env_float("MQTT_TIMEOUT", 5.0),
             profile_settle_seconds=_env_float("PROFILE_SETTLE_SECONDS", 0.7),
+            camera_name=_env("CAMERA_NAME", "camera1"),
             profiles_path=Path(_env("PROFILES_PATH")),
             state_path=Path(_env("STATE_PATH")),
             pending_path=Path(_env("PENDING_PATH")),

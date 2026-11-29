@@ -11,6 +11,7 @@ import jwt
 PBKDF2_ITERATIONS = 200_000
 ACCESS_TOKEN_TYPE = "access"
 HLS_TOKEN_TYPE = "hls"
+MEDIA_TOKEN_TYPE = "media"
 
 
 def verify_password(password: str, password_hash: str, password_salt: str) -> bool:
