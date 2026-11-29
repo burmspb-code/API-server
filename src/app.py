@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from src import __version__
 from src.core.auth import router as auth_router
 from src.core.http import lifespan
+from src.core.logging import configure_logging
 from src.core.rate_limit import RateLimiter
 from src.modules import MODULES
 from src.settings import AppSettings
@@ -12,6 +13,7 @@ from src.settings import AppSettings
 
 def create_app(settings: AppSettings | None = None) -> FastAPI:
     """Собрать приложение, подключив все модули из реестра."""
+    configure_logging()
     current = settings if settings is not None else AppSettings.from_env()
     app = FastAPI(
         title="API Server",

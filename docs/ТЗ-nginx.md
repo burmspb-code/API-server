@@ -80,6 +80,31 @@ location /api/mib/ {
 
 Ожидаемый ответ при превышении — **429** от nginx. App-level лимиты (5 логинов/мин/IP и 60 запросов/мин/токен) остаются вторым контуром. Дешёвый `/api/mib/health` остаётся публичным; дорогие `/api/mib/health/checks/...` требуют токен.
 
+## 3.2. Маскировка token в логах nginx
+
+Приложение маскирует `token` в journald через фильтр `uvicorn.access`. nginx записывает `$request` отдельно, поэтому в `/var/log/nginx/access.log` тоже нужна замена значения:
+
+```nginx
+map $request_uri $safe_request_uri {
+    ~*([?&]token=)[^&]+  $1***;
+    default              $request_uri;
+}
+
+log_format mib_safe '$remote_addr - $safe_request_uri "$status" '
+                    '$body_bytes_sent "$http_referer"';
+access_log /var/log/nginx/access.log mib_safe;
+```
+
+Проверка после reload:
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+grep -i token /var/log/nginx/access.log | tail -5
+journalctl -u mib-api-server | grep -i token | tail -5
+```
+
+В обоих выводах должно быть `token=***`, а не JWT.
+
 ## 4. Чего nginx НЕ должен выдавать
 
 - Прямой доступ к `127.0.0.1:8000`, `127.0.0.1:2284`, `8971` (Frigate UI), `554` (RTSP), `1883` (MQTT), `5000`, `1984`.
