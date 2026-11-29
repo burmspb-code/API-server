@@ -45,8 +45,8 @@ poetry run pytest -q
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
 | GET | `/api/mib/health` | no | Service health |
-| GET | `/api/mib/health/checks` | no | Configured server checks |
-| GET | `/api/mib/health/checks/<name>` | no | Run one check (503 when degraded) |
+| GET | `/api/mib/health/checks` | token | Configured server checks |
+| GET | `/api/mib/health/checks/<name>` | token | Run one check (503 when degraded) |
 | POST | `/api/mib/auth/login` | no | Issue an access token |
 | GET | `/api/mib/camera/status` | token | Camera status summary |
 | GET | `/api/mib/camera/events` | token | Alarm event list |

@@ -6,10 +6,11 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from datetime import datetime
 
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from src import __version__
+from src.core.auth import require_user
 from src.modules.health.checks import Check, load_checks
 from src.modules.health.checks.base import CheckResult
 
@@ -27,7 +28,10 @@ def health() -> dict[str, str]:
 
 
 @router.get("/health/checks")
-def list_checks(request: Request) -> list[dict[str, str]]:
+def list_checks(
+    request: Request,
+    user: str = Depends(require_user),
+) -> list[dict[str, str]]:
     """Вернуть список настроенных проверок без их выполнения."""
     checks: dict[str, Check] = request.app.state.health_checks
     return [{"name": check.name, "type": check.kind} for check in checks.values()]
@@ -42,10 +46,10 @@ async def _run_check(check: Check) -> JSONResponse:
     return JSONResponse(status_code=503, content=content)
 
 
-def _make_check_handler(check: Check) -> Callable[[], Awaitable[JSONResponse]]:
-    """Создать обработчик без параметров для одной проверки."""
+def _make_check_handler(check: Check) -> Callable[..., Awaitable[JSONResponse]]:
+    """Создать защищённый обработчик для одной проверки."""
 
-    async def handler() -> JSONResponse:
+    async def handler(user: str = Depends(require_user)) -> JSONResponse:
         """Выполнить только одну проверку."""
         return await _run_check(check)
 

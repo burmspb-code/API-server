@@ -9,8 +9,8 @@
 | Метод | Путь | Описание |
 |---|---|---|
 | GET | `/api/mib/health` | self-check сервиса: `status`, `version`, `time`; без токена |
-| GET | `/api/mib/health/checks` | список настроенных проверок без выполнения |
-| GET | `/api/mib/health/checks/<name>` | выполнение только одной проверки |
+| GET | `/api/mib/health/checks` | список настроенных проверок без выполнения; токен |
+| GET | `/api/mib/health/checks/<name>` | выполнение только одной проверки; токен |
 
 Ответ проверки содержит `name`, `ok`, `status`, `detail`, `duration_ms`. При провале возвращается HTTP 503 и `status: degraded`. Проверки никогда не выполняются одним запросом вместе.
 

@@ -9,6 +9,16 @@ from fastapi.testclient import TestClient
 from src.app import create_app
 from src.modules.health.checks import load_checks
 from src.settings import AppSettings
+from tests.conftest import TEST_PASSWORD
+
+
+def access_headers(client: TestClient) -> dict[str, str]:
+    """Выполнить вход и вернуть заголовок Authorization."""
+    response = client.post(
+        "/api/mib/auth/login",
+        json={"username": "tester", "password": TEST_PASSWORD},
+    )
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
 @pytest.fixture
@@ -47,7 +57,10 @@ def configured_client(settings: AppSettings, tmp_path) -> TestClient:
 
 def test_checks_are_listed_without_running(configured_client: TestClient) -> None:
     """Список проверок доступен без их выполнения."""
-    response = configured_client.get("/api/mib/health/checks")
+    response = configured_client.get(
+        "/api/mib/health/checks",
+        headers=access_headers(configured_client),
+    )
 
     assert response.status_code == 200
     assert {item["name"] for item in response.json()} == {"disk-ok", "http-fail"}
@@ -55,7 +68,10 @@ def test_checks_are_listed_without_running(configured_client: TestClient) -> Non
 
 def test_successful_check_returns_ok(configured_client: TestClient) -> None:
     """Успешная проверка отдаёт 200 и статус ok."""
-    response = configured_client.get("/api/mib/health/checks/disk-ok")
+    response = configured_client.get(
+        "/api/mib/health/checks/disk-ok",
+        headers=access_headers(configured_client),
+    )
 
     assert response.status_code == 200
     body = response.json()
@@ -66,12 +82,20 @@ def test_successful_check_returns_ok(configured_client: TestClient) -> None:
 
 def test_failed_check_returns_503(configured_client: TestClient) -> None:
     """Провалившаяся проверка отдаёт 503 и статус degraded."""
-    response = configured_client.get("/api/mib/health/checks/http-fail")
+    response = configured_client.get(
+        "/api/mib/health/checks/http-fail",
+        headers=access_headers(configured_client),
+    )
 
     assert response.status_code == 503
     body = response.json()
     assert body["ok"] is False
     assert body["status"] == "degraded"
+
+
+def test_checks_require_token(configured_client: TestClient) -> None:
+    """Проверки недоступны без токена."""
+    assert configured_client.get("/api/mib/health/checks").status_code == 401
 
 
 def test_unknown_check_type_is_rejected(tmp_path) -> None:

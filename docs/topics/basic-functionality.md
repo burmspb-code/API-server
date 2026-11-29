@@ -16,6 +16,7 @@ created: 2026-11-29
 - Все пути сервиса — под `/api/mib/<module>/<endpoint>`; self-check — `/api/mib/health`. Отдельный точный маршрут `/api/health` в nginx не нужен.
 - Контракт модуля — `Protocol` + `ModuleSpec`, без абстрактного наследования; модули импортируют только `src.core` и не знают друг о друге.
 - Docstrings новых функций, методов, properties и классов — на русском языке; правило добавлено в глобальный `C:\My_projects\_agent-kit\AGENTS.md` и локальный `AGENTS.md`.
+- Публичным остаётся только дешёвый `/api/mib/health` и логин; дорогие `/api/mib/health/checks/...` требуют токен. От flood'а защищает `limit_req` в nginx плюс app-level rate limits.
 
 ## Сделано
 - Шаг 0 (подготовка): исправлен `pyproject.toml`, добавлены зависимости и dev-инструменты, созданы `README.md`, `.env.example`, сгенерирован локальный `.env`, личные заметки в `docs/private/`.

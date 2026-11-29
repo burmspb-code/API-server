@@ -20,9 +20,10 @@ nginx — единственная публичная точка входа. Д�
 | `POST /api/mib/auth/login` | верные данные | `:8000` | 200 | `{"access_token":"...","token_type":"bearer","expires_in":2592000}` |
 | `POST /api/mib/auth/login` | неверный пароль | `:8000` | 401 | `{"detail":"Invalid credentials"}` |
 | `POST /api/mib/auth/login` | 6-я попытка с IP за минуту | `:8000` | 429 | `{"detail":"Too many login attempts"}` |
-| `GET /api/mib/health/checks` | без токена | `:8000` | 200 | JSON-список проверок, без их выполнения |
-| `GET /api/mib/health/checks/<name>` | проверка прошла | `:8000` | 200 | `{"name":"...","ok":true,"status":"ok","detail":"...","duration_ms":...}` |
-| `GET /api/mib/health/checks/<name>` | проверка провалилась | `:8000` | **503** | тот же JSON с `"ok":false,"status":"degraded"` |
+| `GET /api/mib/health/checks` | с токеном | `:8000` | 200 | JSON-список проверок, без их выполнения |
+| `GET /api/mib/health/checks` или `<name>` | без токена | `:8000` | 401 | `{"detail":"Not authenticated"}` + `WWW-Authenticate: Bearer` |
+| `GET /api/mib/health/checks/<name>` | с токеном, проверка прошла | `:8000` | 200 | `{"name":"...","ok":true,"status":"ok","detail":"...","duration_ms":...}` |
+| `GET /api/mib/health/checks/<name>` | с токеном, проверка провалилась | `:8000` | **503** | тот же JSON с `"ok":false,"status":"degraded"` |
 | `GET /api/mib/camera/status` | без токена | `:8000` | 401 | `{"detail":"Not authenticated"}` + `WWW-Authenticate: Bearer` |
 | `GET /api/mib/camera/status` | с токеном | `:8000` | 200 | JSON: profile, camera_online, camera_fps, detection_enabled, connection_quality, reconnects_last_hour, review_queue_bytes, server_time |
 | `GET /api/mib/camera/events?limit=50&before=<epoch>` | с токеном | `:8000` | 200 | JSON-массив событий с `snapshot_url` и `clip_url` (с query-токеном) |
@@ -58,6 +59,27 @@ nginx — единственная публичная точка входа. Д�
 - Не подменять `Cache-Control: no-store`, который отдаёт сервис для live.
 - Пробрасывать `WWW-Authenticate: Bearer` вместе с ответом 401.
 
+## 3.1. Ограничение частоты запросов
+
+Авторизация не защищает от flood'а: бот может слать запросы без токена и получать 401. Поэтому nginx обязан ограничивать частоту по IP ещё до проксирования в `:8000`.
+
+```nginx
+limit_req_zone $binary_remote_addr zone=mib_common:10m rate=120r/m;
+limit_req_zone $binary_remote_addr zone=mib_login:10m rate=10r/m;
+
+location /api/mib/auth/login {
+    limit_req zone=mib_login burst=5 nodelay;
+    proxy_pass http://127.0.0.1:8000;
+}
+
+location /api/mib/ {
+    limit_req zone=mib_common burst=20 nodelay;
+    proxy_pass http://127.0.0.1:8000;
+}
+```
+
+Ожидаемый ответ при превышении — **429** от nginx. App-level лимиты (5 логинов/мин/IP и 60 запросов/мин/токен) остаются вторым контуром. Дешёвый `/api/mib/health` остаётся публичным; дорогие `/api/mib/health/checks/...` требуют токен.
+
 ## 4. Чего nginx НЕ должен выдавать
 
 - Прямой доступ к `127.0.0.1:8000`, `127.0.0.1:2284`, `8971` (Frigate UI), `554` (RTSP), `1883` (MQTT), `5000`, `1984`.
@@ -74,6 +96,9 @@ curl -s -w '\n%{http_code}\n' http://127.0.0.1:2283/api/mib/health
 
 curl -s -w '\n%{http_code}\n' http://127.0.0.1:2283/api/mib/camera/status
 # {"detail":"Not authenticated"}, код 401
+
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:2283/api/mib/health/checks
+# 401: проверки требуют токен
 
 curl -s -w '\n%{http_code}\n' http://127.0.0.1:2283/api/immich/server/ping
 # {"res":"pong"}, код 200
