@@ -1,4 +1,4 @@
-"""Password verification and JWT signing helpers."""
+"""Вспомогательные функции проверки пароля и подписи JWT."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ MEDIA_TOKEN_TYPE = "media"
 
 
 def verify_password(password: str, password_hash: str, password_salt: str) -> bool:
-    """Compare a password with a stored PBKDF2 hash in constant time."""
+    """Сравнить пароль с сохранённым PBKDF2-хэшем за постоянное время."""
     candidate = hashlib.pbkdf2_hmac(
         "sha256",
         password.encode("utf-8"),
@@ -26,7 +26,7 @@ def verify_password(password: str, password_hash: str, password_salt: str) -> bo
 
 
 def create_token(secret: str, subject: str, token_type: str, expires_in: int) -> str:
-    """Sign a JWT carrying a subject and an explicit token type."""
+    """Подписать JWT с субъектом и явно указанным типом токена."""
     issued_at = datetime.now(timezone.utc)
     payload = {
         "sub": subject,
@@ -38,7 +38,7 @@ def create_token(secret: str, subject: str, token_type: str, expires_in: int) ->
 
 
 def decode_token(token: str, secret: str, expected_type: str) -> str:
-    """Validate a JWT and return its subject when the token type matches."""
+    """Проверить JWT и вернуть его субъект, если тип токена совпадает."""
     payload = jwt.decode(token, secret, algorithms=["HS256"])
     if payload.get("type") != expected_type:
         raise jwt.InvalidTokenError("unexpected token type")

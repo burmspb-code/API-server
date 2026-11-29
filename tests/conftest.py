@@ -1,4 +1,4 @@
-"""Shared pytest fixtures and deterministic test secrets."""
+"""Общие фикстуры pytest и детерминированные тестовые секреты."""
 
 import hashlib
 
@@ -35,7 +35,7 @@ TEST_ENV = {
 
 @pytest.fixture
 def settings(monkeypatch: pytest.MonkeyPatch) -> Settings:
-    """Return settings built from deterministic environment values."""
+    """Вернуть настройки из детерминированных значений окружения."""
     for name, value in TEST_ENV.items():
         monkeypatch.setenv(name, value)
     return Settings.from_env()
@@ -43,5 +43,5 @@ def settings(monkeypatch: pytest.MonkeyPatch) -> Settings:
 
 @pytest.fixture
 def client(settings: Settings) -> TestClient:
-    """Return a test client with an isolated application instance."""
+    """Вернуть тестовый клиент с изолированным экземпляром приложения."""
     return TestClient(create_app(settings))

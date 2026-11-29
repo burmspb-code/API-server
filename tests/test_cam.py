@@ -1,4 +1,4 @@
-"""Tests for camera status, events and media endpoints."""
+"""Тесты эндпоинтов статуса камеры, событий и медиа."""
 
 from collections.abc import AsyncIterator
 from dataclasses import replace
@@ -20,10 +20,10 @@ PROFILE_JSON = (
 
 
 class FakeFrigate:
-    """Deterministic stand-in for the upstream camera API."""
+    """Детерминированная заглушка вышестоящего API камеры."""
 
     def __init__(self, stats_error: bool = False) -> None:
-        """Prepare fake events and record requests made by the service."""
+        """Подготовить фиктивные события и записывать запросы сервиса."""
         self.stats_error = stats_error
         self.events = [
             {
@@ -40,7 +40,7 @@ class FakeFrigate:
         self.clip_ranges: list[str | None] = []
 
     async def get_stats(self) -> dict:
-        """Return fake statistics or simulate an unreachable camera."""
+        """Вернуть фиктивную статистику или смоделировать недоступную камеру."""
         if self.stats_error:
             raise httpx.ConnectError("camera offline")
         return {
@@ -55,12 +55,12 @@ class FakeFrigate:
         }
 
     async def get_events(self, limit: int) -> list[dict]:
-        """Return a limited slice of fake events."""
+        """Вернуть ограниченную выборку фиктивных событий."""
         self.requested_limits.append(limit)
         return self.events[:limit]
 
     async def get_event(self, event_id: str) -> dict:
-        """Return metadata for one fake event."""
+        """Вернуть метаданные одного фиктивного события."""
         for item in self.events:
             if item["id"] == event_id:
                 return item
@@ -73,7 +73,7 @@ class FakeFrigate:
         }
 
     async def get_snapshot(self, event_id: str) -> bytes:
-        """Return fake JPEG bytes."""
+        """Вернуть фиктивные байты JPEG."""
         return b"jpeg-bytes"
 
     async def stream_clip(
@@ -81,11 +81,11 @@ class FakeFrigate:
         event_id: str,
         range_header: str | None,
     ) -> tuple[int, dict[str, str], AsyncIterator[bytes]]:
-        """Return a fake clip stream that honours Range requests."""
+        """Вернуть фиктивный поток клипа с поддержкой Range."""
         self.clip_ranges.append(range_header)
 
         async def body() -> AsyncIterator[bytes]:
-            """Yield fake clip bytes."""
+            """Отдавать фиктивные байты клипа."""
             yield b"mp4-bytes"
 
         return (206 if range_header else 200, {"content-type": "video/mp4"}, body())
@@ -96,7 +96,7 @@ def make_client(
     tmp_path,
     fake: FakeFrigate,
 ) -> TestClient:
-    """Build a test client backed by a fake upstream service."""
+    """Собрать тестовый клиент с фиктивным вышестоящим сервисом."""
     local_settings = replace(
         settings,
         profiles_path=tmp_path / ".profiles",
@@ -112,7 +112,7 @@ def make_client(
 
 
 def access_headers(client: TestClient) -> dict[str, str]:
-    """Log in and return an Authorization header."""
+    """Выполнить вход и вернуть заголовок Authorization."""
     response = client.post(
         "/api/mib/auth/login",
         json={"username": "tester", "password": TEST_PASSWORD},
@@ -124,7 +124,7 @@ def test_status_reports_all_sources(
     settings: Settings,
     tmp_path,
 ) -> None:
-    """Status combines profile, upstream stats and the cached queue size."""
+    """Статус объединяет профиль, статистику и кэшированный размер очереди."""
     client = make_client(settings, tmp_path, FakeFrigate())
     response = client.get("/api/cam/status", headers=access_headers(client))
 
@@ -144,7 +144,7 @@ def test_status_marks_camera_offline(
     settings: Settings,
     tmp_path,
 ) -> None:
-    """An unreachable upstream is reported as an offline camera."""
+    """Недоступный вышестоящий сервис обозначает офлайн-камеру."""
     client = make_client(settings, tmp_path, FakeFrigate(stats_error=True))
     response = client.get("/api/cam/status", headers=access_headers(client))
 
@@ -157,7 +157,7 @@ def test_events_are_sorted_filtered_and_signed(
     settings: Settings,
     tmp_path,
 ) -> None:
-    """Events are sorted by time, filtered by before and carry media tokens."""
+    """События отсортированы по времени, отфильтрованы по before и содержат медиа-токены."""
     fake = FakeFrigate()
     client = make_client(settings, tmp_path, fake)
     response = client.get(
@@ -179,7 +179,7 @@ def test_events_are_sorted_filtered_and_signed(
 
 
 def test_event_limit_is_capped(settings: Settings, tmp_path) -> None:
-    """A large requested limit is clamped to the configured maximum."""
+    """Большой запрошенный limit ограничивается настроенным максимумом."""
     fake = FakeFrigate()
     fake.events = [
         {
@@ -205,7 +205,7 @@ def test_event_limit_is_capped(settings: Settings, tmp_path) -> None:
 
 
 def test_snapshot_accepts_media_token(settings: Settings, tmp_path) -> None:
-    """A short-lived media token can fetch a snapshot."""
+    """Короткоживущий медиа-токен позволяет получить снимок."""
     client = make_client(settings, tmp_path, FakeFrigate())
     token = create_token(settings.hls_secret, "tester", MEDIA_TOKEN_TYPE, settings.hls_ttl)
 
@@ -217,7 +217,7 @@ def test_snapshot_accepts_media_token(settings: Settings, tmp_path) -> None:
 
 
 def test_snapshot_without_flag_is_missing(settings: Settings, tmp_path) -> None:
-    """An event without a snapshot returns 404."""
+    """Событие без снимка возвращает 404."""
     client = make_client(settings, tmp_path, FakeFrigate())
     response = client.get(
         "/api/cam/events/unknown/snapshot.jpg",
@@ -231,7 +231,7 @@ def test_snapshot_older_than_retention_is_missing(
     settings: Settings,
     tmp_path,
 ) -> None:
-    """An event outside the retention window returns 404."""
+    """Событие вне окна хранения возвращает 404."""
     fake = FakeFrigate()
     fake.events.append(
         {
@@ -253,7 +253,7 @@ def test_snapshot_older_than_retention_is_missing(
 
 
 def test_clip_streams_with_range(settings: Settings, tmp_path) -> None:
-    """A Range request is forwarded upstream and a 206 response is returned."""
+    """Запрос Range передаётся выше и возвращается ответ 206."""
     fake = FakeFrigate()
     client = make_client(settings, tmp_path, fake)
     token = create_token(settings.hls_secret, "tester", MEDIA_TOKEN_TYPE, settings.hls_ttl)
@@ -269,7 +269,7 @@ def test_clip_streams_with_range(settings: Settings, tmp_path) -> None:
 
 
 def test_events_require_authentication(settings: Settings, tmp_path) -> None:
-    """The events endpoint refuses anonymous requests."""
+    """Эндпоинт событий отклоняет анонимные запросы."""
     client = make_client(settings, tmp_path, FakeFrigate())
 
     assert client.get("/api/cam/events").status_code == 401

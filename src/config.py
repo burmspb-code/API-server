@@ -1,4 +1,4 @@
-"""Environment-driven configuration for the API service."""
+"""Конфигурация сервиса на основе переменных окружения."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 
 
 def _env(name: str, default: str | None = None) -> str:
-    """Return an environment variable, failing when it is empty or missing."""
+    """Вернуть переменную окружения или завершиться с ошибкой, если она пуста или отсутствует."""
     value = os.getenv(name, default)
     if value is None or value == "":
         raise RuntimeError(f"Missing required environment variable: {name}")
@@ -18,18 +18,18 @@ def _env(name: str, default: str | None = None) -> str:
 
 
 def _env_int(name: str, default: int) -> int:
-    """Return an integer environment variable with a fallback value."""
+    """Вернуть целочисленную переменную окружения со значением по умолчанию."""
     return int(_env(name, str(default)))
 
 
 def _env_float(name: str, default: float) -> float:
-    """Return a float environment variable with a fallback value."""
+    """Вернуть переменную окружения с плавающей точкой и значением по умолчанию."""
     return float(_env(name, str(default)))
 
 
 @dataclass(frozen=True)
 class Settings:
-    """Runtime settings loaded from environment variables."""
+    """Настройки времени выполнения, загруженные из переменных окружения."""
 
     username: str
     password_hash: str
@@ -59,7 +59,7 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> Settings:
-        """Build settings from the process environment and a local .env file."""
+        """Сформировать настройки из окружения процесса и локального файла .env."""
         load_dotenv()
         return cls(
             username=_env("API_USERNAME"),

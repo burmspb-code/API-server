@@ -1,3 +1,3 @@
-"""FastAPI service exposing camera and status APIs."""
+"""FastAPI-сервис, предоставляющий API камеры и статуса."""
 
 __version__ = "1.0.0"

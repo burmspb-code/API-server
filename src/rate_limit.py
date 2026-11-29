@@ -1,4 +1,4 @@
-"""In-memory sliding-window rate limiter."""
+"""Ограничитель частоты запросов со скользящим окном в памяти."""
 
 from __future__ import annotations
 
@@ -8,15 +8,15 @@ from collections import defaultdict, deque
 
 
 class RateLimiter:
-    """Thread-safe sliding-window limiter keyed by an arbitrary string."""
+    """Потокобезопасный ограничитель со скользящим окном и произвольным ключом."""
 
     def __init__(self) -> None:
-        """Create an empty limiter."""
+        """Создать пустой ограничитель."""
         self._hits: dict[str, deque[float]] = defaultdict(deque)
         self._lock = threading.Lock()
 
     def check(self, key: str, limit: int, window: float) -> bool:
-        """Allow a request when its key has fewer than ``limit`` recent hits."""
+        """Разрешить запрос, если у ключа меньше ``limit`` недавних попаданий."""
         now = time.monotonic()
         with self._lock:
             hits = self._hits[key]
@@ -28,6 +28,6 @@ class RateLimiter:
             return True
 
     def reset(self) -> None:
-        """Forget all recorded hits, mainly useful in tests."""
+        """Забыть все учтённые попадания; в основном нужно в тестах."""
         with self._lock:
             self._hits.clear()

@@ -1,4 +1,4 @@
-"""Tests for the health endpoint."""
+"""Тесты эндпоинта health."""
 
 from fastapi.testclient import TestClient
 
@@ -6,7 +6,7 @@ from src import __version__
 
 
 def test_health_is_public(client: TestClient) -> None:
-    """Health reports status and version without authentication."""
+    """Health сообщает статус и версию без аутентификации."""
     response = client.get("/api/health")
 
     assert response.status_code == 200

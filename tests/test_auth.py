@@ -1,4 +1,4 @@
-"""Tests for login, bearer authentication and rate limits."""
+"""Тесты входа, Bearer-аутентификации и лимитов запросов."""
 
 from fastapi import Depends
 from fastapi.testclient import TestClient
@@ -13,19 +13,19 @@ INVALID_LOGIN = {"username": "tester", "password": "wrong-password"}
 
 
 def protected_client(settings: Settings) -> TestClient:
-    """Build a client exposing a test-only protected route."""
+    """Собрать клиент с защищённым маршрутом только для тестов."""
     app = create_app(settings)
 
     @app.get("/api/mib/test-protected")
     def protected(user: str = Depends(require_user)) -> dict[str, str]:
-        """Return the authenticated subject."""
+        """Вернуть аутентифицированного субъекта."""
         return {"user": user}
 
     return TestClient(app)
 
 
 def test_login_returns_token(client: TestClient, settings: Settings) -> None:
-    """Valid credentials produce a usable access token."""
+    """Корректные учётные данные дают рабочий токен доступа."""
     response = client.post("/api/mib/auth/login", json=VALID_LOGIN)
 
     assert response.status_code == 200
@@ -44,7 +44,7 @@ def test_login_returns_token(client: TestClient, settings: Settings) -> None:
 
 
 def test_login_rejects_bad_password(client: TestClient) -> None:
-    """A wrong password is rejected with 401."""
+    """Неверный пароль отклоняется с кодом 401."""
     response = client.post("/api/mib/auth/login", json=INVALID_LOGIN)
 
     assert response.status_code == 401
@@ -52,7 +52,7 @@ def test_login_rejects_bad_password(client: TestClient) -> None:
 
 
 def test_login_rate_limit(client: TestClient) -> None:
-    """The sixth login attempt from one IP is rejected with 429."""
+    """Шестая попытка входа с одного IP отклоняется с кодом 429."""
     statuses = [
         client.post("/api/mib/auth/login", json=INVALID_LOGIN).status_code
         for _ in range(6)
@@ -62,7 +62,7 @@ def test_login_rate_limit(client: TestClient) -> None:
 
 
 def test_protected_route_requires_token(settings: Settings) -> None:
-    """A protected route refuses requests without a bearer token."""
+    """Защищённый маршрут отклоняет запросы без Bearer-токена."""
     response = protected_client(settings).get("/api/mib/test-protected")
 
     assert response.status_code == 401
@@ -70,7 +70,7 @@ def test_protected_route_requires_token(settings: Settings) -> None:
 
 
 def test_expired_token_is_rejected(settings: Settings) -> None:
-    """An expired access token is rejected with 401."""
+    """Истёкший токен доступа отклоняется с кодом 401."""
     token = create_token(settings.jwt_secret, "tester", "access", -1)
     response = protected_client(settings).get(
         "/api/mib/test-protected",
@@ -81,7 +81,7 @@ def test_expired_token_is_rejected(settings: Settings) -> None:
 
 
 def test_hls_token_cannot_access_api(settings: Settings) -> None:
-    """A token meant for HLS cannot authenticate API calls."""
+    """Токен для HLS не может аутентифицировать вызовы API."""
     token = create_token(settings.jwt_secret, "tester", HLS_TOKEN_TYPE, 300)
     response = protected_client(settings).get(
         "/api/mib/test-protected",
@@ -92,7 +92,7 @@ def test_hls_token_cannot_access_api(settings: Settings) -> None:
 
 
 def test_request_rate_limit_per_token(client: TestClient, settings: Settings) -> None:
-    """The 61st request with one token is rejected with 429."""
+    """61-й запрос с одним токеном отклоняется с кодом 429."""
     token = client.post("/api/mib/auth/login", json=VALID_LOGIN).json()["access_token"]
     guarded = protected_client(settings)
     headers = {"Authorization": f"Bearer {token}"}

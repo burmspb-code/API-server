@@ -1,1 +1,1 @@
-"""Tests for the API service."""
+"""Тесты API-сервиса."""

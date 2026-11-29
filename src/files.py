@@ -1,4 +1,4 @@
-"""Local file readers for profile state and queue size."""
+"""Чтение локальных файлов состояния профиля и размера очереди."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ QueueCache = dict[str, tuple[float, int]]
 
 
 def read_profile(path: Path) -> tuple[str, float]:
-    """Return the active profile and the moment it was activated."""
+    """Вернуть активный профиль и момент его активации."""
     data = json.loads(path.read_text(encoding="utf-8"))
     active = str(data["active"])
     changed_at = float(data["last_activated"][active])
@@ -19,7 +19,7 @@ def read_profile(path: Path) -> tuple[str, float]:
 
 
 def directory_size(path: Path) -> int:
-    """Sum the sizes of regular files under a directory."""
+    """Суммировать размеры обычных файлов в каталоге."""
     total = 0
     for root, _dirs, files in os.walk(path):
         for name in files:
@@ -31,7 +31,7 @@ def directory_size(path: Path) -> int:
 
 
 def cached_queue_size(path: Path, cache: QueueCache, ttl: float) -> int:
-    """Return the outbox size, refreshing it at most once per TTL seconds."""
+    """Вернуть размер outbox, обновляя его не чаще раза в TTL секунд."""
     now = time.monotonic()
     cached = cache.get("queue")
     if cached is not None and now - cached[0] < ttl:

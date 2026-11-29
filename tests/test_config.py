@@ -1,4 +1,4 @@
-"""Tests for environment-driven configuration."""
+"""Тесты конфигурации на основе переменных окружения."""
 
 import pytest
 
@@ -21,7 +21,7 @@ REQUIRED_ENV = {
 
 
 def test_settings_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Required values and defaults are read from the environment."""
+    """Обязательные значения и значения по умолчанию читаются из окружения."""
     for name, value in REQUIRED_ENV.items():
         monkeypatch.setenv(name, value)
 

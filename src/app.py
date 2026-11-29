@@ -1,4 +1,4 @@
-"""Application factory with health, authentication and camera routes."""
+"""Фабрика приложения с маршрутами health, аутентификации и камеры."""
 
 from __future__ import annotations
 
@@ -32,14 +32,14 @@ bearer_scheme = HTTPBearer(auto_error=False)
 
 
 class LoginRequest(BaseModel):
-    """Credentials submitted to the login endpoint."""
+    """Учётные данные, отправляемые в эндпоинт входа."""
 
     username: str
     password: str
 
 
 class LoginResponse(BaseModel):
-    """Access token returned by the login endpoint."""
+    """Токен доступа, возвращаемый эндпоинтом входа."""
 
     access_token: str
     token_type: str = "bearer"
@@ -48,7 +48,7 @@ class LoginResponse(BaseModel):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Create shared HTTP resources and close them on shutdown."""
+    """Создать общие HTTP-ресурсы и закрыть их при завершении работы."""
     settings: Settings = app.state.settings
     client = httpx.AsyncClient()
     app.state.http_client = client
@@ -59,17 +59,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 def current_settings(request: Request) -> Settings:
-    """Return settings attached to the running application."""
+    """Вернуть настройки, прикреплённые к работающему приложению."""
     return request.app.state.settings
 
 
 def get_frigate(request: Request) -> FrigateClient:
-    """Return the upstream client attached to the running application."""
+    """Вернуть клиент вышестоящего API, прикреплённый к приложению."""
     return request.app.state.frigate
 
 
 def _unauthorized(detail: str = "Not authenticated") -> HTTPException:
-    """Build a 401 response with the Bearer challenge."""
+    """Сформировать ответ 401 с вызовом Bearer."""
     return HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail=detail,
@@ -78,7 +78,7 @@ def _unauthorized(detail: str = "Not authenticated") -> HTTPException:
 
 
 def _is_stale(event: dict, retention_days: int) -> bool:
-    """Return True when an event is older than the retention window."""
+    """Вернуть True, если событие старше окна хранения."""
     start = float(event.get("start_time", 0.0))
     cutoff = datetime.now().astimezone().timestamp() - retention_days * 86400
     return start < cutoff
@@ -89,7 +89,7 @@ def require_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     settings: Settings = Depends(current_settings),
 ) -> str:
-    """Authenticate a bearer token and apply the per-token request limit."""
+    """Проверить Bearer-токен и применить лимит запросов на токен."""
     if credentials is None:
         raise _unauthorized()
     try:
@@ -115,7 +115,7 @@ def authenticate_media(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     settings: Settings = Depends(current_settings),
 ) -> str:
-    """Authenticate a query media token or a bearer access token."""
+    """Проверить медиа-токен из query или токен доступа Bearer."""
     query_token = request.query_params.get("token")
     if query_token:
         try:
@@ -147,7 +147,7 @@ def authenticate_media(
 
 @router.get("/api/health")
 def health() -> dict[str, str]:
-    """Report service health without requiring authentication."""
+    """Сообщить о состоянии сервиса без аутентификации."""
     return {
         "status": "ok",
         "version": __version__,
@@ -161,7 +161,7 @@ def login(
     request: Request,
     settings: Settings = Depends(current_settings),
 ) -> LoginResponse:
-    """Exchange valid credentials for a long-lived access token."""
+    """Обменять корректные учётные данные на долгоживущий токен доступа."""
     limiter: RateLimiter = request.app.state.login_limiter
     client_ip = request.client.host if request.client else "unknown"
     if not limiter.check(f"login:{client_ip}", 5, 60.0):
@@ -193,7 +193,7 @@ async def camera_status(
     user: str = Depends(require_user),
     settings: Settings = Depends(current_settings),
 ) -> dict:
-    """Return the combined camera, profile and queue status."""
+    """Вернуть суммарный статус камеры, профиля и очереди."""
     try:
         profile, _changed = read_profile(settings.profiles_path)
     except (OSError, KeyError, ValueError) as exc:
@@ -235,7 +235,7 @@ async def list_events(
     user: str = Depends(require_user),
     settings: Settings = Depends(current_settings),
 ) -> list[dict]:
-    """Return recent person events with short-lived media URLs."""
+    """Вернуть последние события person с короткоживущими медиа-URL."""
     capped = min(limit, settings.max_events_limit)
     upstream_limit = min(max(capped * 2, capped), settings.max_events_limit)
     try:
@@ -282,7 +282,7 @@ async def event_snapshot(
     user: str = Depends(authenticate_media),
     settings: Settings = Depends(current_settings),
 ) -> Response:
-    """Return an event snapshot as JPEG bytes without re-encoding."""
+    """Вернуть снимок события в байтах JPEG без перекодирования."""
     client = get_frigate(request)
     try:
         event = await client.get_event(event_id)
@@ -308,7 +308,7 @@ async def event_clip(
     user: str = Depends(authenticate_media),
     settings: Settings = Depends(current_settings),
 ) -> StreamingResponse:
-    """Stream an event clip with support for Range requests."""
+    """Передавать клип события потоком с поддержкой запросов Range."""
     client = get_frigate(request)
     try:
         event = await client.get_event(event_id)
@@ -337,7 +337,7 @@ async def event_clip(
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
-    """Build the FastAPI application with routes and isolated limiters."""
+    """Собрать приложение FastAPI с маршрутами и изолированными ограничителями."""
     app = FastAPI(
         title="API Server",
         version=__version__,
