@@ -15,6 +15,14 @@ The service never transcodes media: bytes are streamed directly from the
 upstream source. It listens only on `127.0.0.1:8000` and is meant to sit behind
 a reverse proxy.
 
+## Architecture
+
+Shared infrastructure lives in `src/core` (configuration, authentication, rate
+limits, HTTP client, logging). Server tasks live in independent packages under
+`src/modules`; currently `health` and `camera`. Modules depend only on `core`,
+never on each other. A registry lists the modules and the application assembles
+itself from it.
+
 ## Requirements
 
 - Python 3.13 or newer
@@ -39,6 +47,12 @@ variables. Copy `.env.example` to `.env` and fill in your own values. The
 poetry run ruff check .
 poetry run pytest -q
 ```
+
+## Documentation
+
+- [API reference](docs/API.md) — endpoints, authentication and status codes.
+- [Module guide](docs/MODULES.md) — contract and rule for adding a new module.
+- [Architecture target](docs/ТЗ-проекта.md) — layers, conventions and acceptance criteria.
 
 ## API overview
 
