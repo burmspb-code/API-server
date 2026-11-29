@@ -5,31 +5,50 @@ created: 2026-11-29
 ---
 
 ## Цель
-Поднять базовый функционал API-сервера: каркас проекта, зависимости и точка входа, на которых строятся остальные возможности.
+Создать универсальный модульный API-сервис для любого сервера владельца: ядро одинаково, задачи добавляются отдельными модулями. Сейчас реализованы модули `health` и `camera`; базовые требования взяты из ТЗ `docs/api-server-тз.txt` проекта MIB_server.
 
 ## Решено
-- Сборка через Poetry (`pyproject.toml`, Python `^3.14`), исходники в `src/`, точка входа — `main.py`.
-- `poetry.lock` хранится в репозитории; `.env` и локальные настройки в коммит не попадают.
+- Python `>=3.13,<4.0` (сервер: 3.13.5), FastAPI + uvicorn, httpx, paho-mqtt, PyJWT, python-dotenv; dev-зависимости pytest и ruff.
+- Сервис слушает только `127.0.0.1:8000`, наружу — через nginx; `/api/server/ping` остаётся за Immich.
+- Секреты только в `.env` (600, в git не попадает); детальные личные инструкции — в `docs/private/` (игнорируется git).
+- Без транскода видео; клипы отдаются потоком с поддержкой Range.
+- Работа по шагам: после каждого шага — `poetry run ruff check .` и `poetry run pytest -q`, затем ждём команды пользователя. Если инструментов нет — спрашиваем разрешения и ставим их в группу `dev` только с согласия.
+- Все пути сервиса — под `/api/mib/<module>/<endpoint>`; self-check — `/api/mib/health`. Отдельный точный маршрут `/api/health` в nginx не нужен.
+- Контракт модуля — `Protocol` + `ModuleSpec`, без абстрактного наследования; модули импортируют только `src.core` и не знают друг о друге.
+- Docstrings новых функций, методов, properties и классов — на русском языке; правило добавлено в глобальный `C:\My_projects\_agent-kit\AGENTS.md` и локальный `AGENTS.md`.
+- Публичным остаётся только дешёвый `/api/mib/health` и логин; дорогие `/api/mib/health/checks/...` требуют токен. От flood'а защищает `limit_req` в nginx плюс app-level rate limits.
+- CORS настраивается `CORS_ORIGINS`: по умолчанию пусто и middleware не подключается (нативный клиент, один origin); при необходимости — список origin через запятую.
 
 ## Сделано
-- Создан каркас: `pyproject.toml`, пустые `main.py` и `src/__init__.py`, `poetry.lock`, `.gitignore`.
-- Заведена структура документации workflow и карточка текущей темы.
+- Шаг 0 (подготовка): исправлен `pyproject.toml`, добавлены зависимости и dev-инструменты, созданы `README.md`, `.env.example`, сгенерирован локальный `.env`, личные заметки в `docs/private/`.
+- Шаг 1 (каркас): FastAPI, self-check, логин с PBKDF2 + JWT HS256, разграничение типов токенов, in-memory лимиты 5 логинов/мин/IP и 60 запросов/мин/токен.
+- Шаг 2 (статус и события): сводка, `/events` с фильтром `before` и лимитом ≤200, snapshot и clip с Range, короткий медиа-токен в query.
+- Шаг 3 (live): короткий HLS-токен, main/sub, перезапись относительных URI, прокси сегментов с `no-store`, 503 при недоступности источника.
+- Docstrings переведены на русский; AST-аудит — 0 пропусков.
+- ТЗ: `docs/ТЗ-проекта.md` (целевая архитектура) и `docs/ТЗ-nginx.md` (ожидаемые ответы nginx). Проверка перенастроенного nginx выполнена: `/api/mib/*` даёт 502 до деплоя сервиса, Immich отвечает по обоим адресам.
+- Refactoring: выделен `src/core`, модули `health` и `camera` перенесены в `src/modules/`, добавлены реестр, агрегатор настроек, `docs/MODULES.md`, инструкции модулей и пример конфигурации проверок. Health получил отдельные эндпоинты для каждой проверки.
+- Шаг 4 (управление): MQTT publish в `frigate/profile/set` (`qos=1`, `retain=false`), пауза, подтверждение через `.profiles`, `changed_at` из `last_activated[active]`, 503 при недоступности брокера или неподтверждённой смене.
+- Проверки health закрыты токеном; добавлены зоны `limit_req` в ТЗ nginx. Реализована маскировка `token` в access-логах: фильтр `uvicorn.access` и `map` для nginx; 41 тест зелёный.
 
 ## Блокировка
-Нет ТЗ по составу базового функционала: какие эндпоинты и сервисы нужны, как запускать сервер. Ждём уточнения от пользователя.
+Нет. Команды на сервере (перенос кода, systemd, проверки) выполняет пользователь по нашим инструкциям.
 
 ## Следующий шаг
-Уточнить состав базового функционала и реализовать первый эндпоинт в `main.py` / `src/`.
+Финальная приёмка: деплой на `mib-server`, маскировка `token` в логах, решение по CORS, проверки из `docs/ТЗ-nginx.md`, обновление внешних документов в `MIB_server`.
 
 ## Файлы
-- `main.py`
-- `pyproject.toml`
-- `poetry.lock`
-- `src/__init__.py`
-- `.gitignore`
+- `pyproject.toml`, `README.md`, `.env.example`, `.gitignore`
+- `src/__init__.py`, `src/main.py`, `src/app.py`, `src/settings.py`
+- `src/core/__init__.py`, `src/core/config.py`, `src/core/auth.py`, `src/core/errors.py`, `src/core/http.py`, `src/core/modules.py`, `src/core/rate_limit.py`
+- `src/modules/__init__.py`
+- `src/modules/health/__init__.py`, `settings.py`, `routes.py`, `README.md`, `checks/`
+- `src/modules/camera/__init__.py`, `settings.py`, `routes.py`, `clients.py`, `files.py`, `hls.py`, `mqtt.py`, `README.md`
+- `config/health-checks.example.json`
+- `tests/conftest.py`, `tests/core/`, `tests/modules/health/`, `tests/modules/camera/` (включая `test_control.py`)
+- `docs/MODULES.md`, `docs/ТЗ-проекта.md`, `docs/ТЗ-nginx.md`
 
 ## Затронутые темы
-- _нет_
+- _нет пересечений по файлам_
 
 ## Связи
-- _нет_
+- 2026-11-29 · `MIB_server/docs/topics/camera.md` — источник ТЗ и данных; после деплоя проверить публичные адреса и `/api/server/ping`.
