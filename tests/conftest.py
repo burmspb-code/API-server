@@ -39,6 +39,7 @@ def settings(monkeypatch: pytest.MonkeyPatch, tmp_path) -> AppSettings:
     for name, value in TEST_ENV.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setenv("HEALTH_CHECKS_FILE", str(tmp_path / "health-checks.json"))
+    monkeypatch.setenv("API_DB_PATH", str(tmp_path / "modules.db"))
     return AppSettings.from_env()
 
 

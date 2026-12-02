@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from pathlib import Path
 
 from dotenv import load_dotenv
 
@@ -39,6 +40,7 @@ class CoreSettings:
     hls_ttl: int
     log_level: str
     cors_origins: tuple[str, ...]
+    db_path: Path
 
     @classmethod
     def from_env(cls) -> CoreSettings:
@@ -58,4 +60,5 @@ class CoreSettings:
                 for origin in os.getenv("CORS_ORIGINS", "").split(",")
                 if origin.strip()
             ),
+            db_path=Path(env_str("API_DB_PATH", "data/modules.db")),
         )
