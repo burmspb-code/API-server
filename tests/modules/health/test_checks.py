@@ -50,7 +50,10 @@ def configured_client(settings: AppSettings, tmp_path) -> TestClient:
     )
     local_settings = replace(
         settings,
-        health=replace(settings.health, checks_file=config),
+        modules={
+            **settings.modules,
+            "health": replace(settings.modules["health"], checks_file=config),
+        },
     )
     return TestClient(create_app(local_settings))
 

@@ -42,17 +42,20 @@ def make_client(
     """Собрать клиент с фиктивным MQTT и файлом профиля."""
     local_settings = replace(
         settings,
-        camera=replace(
-            settings.camera,
-            profiles_path=tmp_path / ".profiles",
-            profile_settle_seconds=0.0,
-        ),
+        modules={
+            **settings.modules,
+            "camera": replace(
+                settings.modules["camera"],
+                profiles_path=tmp_path / ".profiles",
+                profile_settle_seconds=0.0,
+            ),
+        },
     )
-    local_settings.camera.profiles_path.write_text(PROFILE_JSON, encoding="utf-8")
+    local_settings.modules["camera"].profiles_path.write_text(PROFILE_JSON, encoding="utf-8")
     if active != "armed":
         data = json.loads(PROFILE_JSON)
         data["active"] = active
-        local_settings.camera.profiles_path.write_text(
+        local_settings.modules["camera"].profiles_path.write_text(
             json.dumps(data),
             encoding="utf-8",
         )
