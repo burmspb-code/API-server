@@ -53,7 +53,7 @@ class ModuleSpec:
     router: APIRouter
     settings_type: type[Any]
     instructions: str
-    register: Callable[[FastAPI], None] | None = None
+    register: Callable[[FastAPI, str], None] | None = None
     manifest: ModuleManifest | None = None
 
 

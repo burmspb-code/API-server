@@ -14,10 +14,10 @@ from src.core.auth import require_user
 from src.modules.health.domain.checks import Check, load_checks
 from src.modules.health.domain.checks.base import CheckResult
 
-router = APIRouter(prefix="/api/mib")
+router = APIRouter()
 
 
-@router.get("/health")
+@router.get("")
 def health() -> dict[str, str]:
     """Сообщить о состоянии самого сервиса без аутентификации."""
     return {
@@ -27,7 +27,7 @@ def health() -> dict[str, str]:
     }
 
 
-@router.get("/health/checks")
+@router.get("/checks")
 def list_checks(
     request: Request,
     user: str = Depends(require_user),
@@ -56,16 +56,16 @@ def _make_check_handler(check: Check) -> Callable[..., Awaitable[JSONResponse]]:
     return handler
 
 
-def register_check_routes(app: FastAPI) -> None:
+def register_check_routes(app: FastAPI, prefix: str) -> None:
     """Зарегистрировать отдельный маршрут для каждой настроенной проверки."""
     checks: dict[str, Check] = getattr(app.state, "health_checks", {})
     if not checks:
         settings = app.state.settings.health
         checks = load_checks(settings.checks_file)
-        app.state.health_checks = checks
+    app.state.health_checks = checks
     for name, check in checks.items():
         app.add_api_route(
-            f"/api/mib/health/checks/{name}",
+            f"{prefix}/checks/{name}",
             _make_check_handler(check),
             methods=["GET"],
             name=f"health_check_{name}",
