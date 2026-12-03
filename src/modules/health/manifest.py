@@ -12,13 +12,6 @@ MANIFEST = ModuleManifest(
     instructions="src/modules/health/README.md",
     endpoints=(
         EndpointSpec(
-            key="self_check",
-            path="/api/mib/health",
-            title="Состояние сервиса",
-            description="Дешёвый self-check без токена.",
-            is_panel=False,
-        ),
-        EndpointSpec(
             key="checks",
             path="/api/mib/health/checks",
             title="Проверки сервера",

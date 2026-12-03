@@ -22,6 +22,7 @@ def test_catalog_requires_token(client: TestClient) -> None:
         "/api/mib/core/modules",
         "/api/mib/core/capabilities",
         "/api/mib/core/routes",
+        "/api/mib/core/status",
     ):
         assert client.get(path).status_code == 401
 
@@ -33,7 +34,17 @@ def test_modules_and_capabilities(settings: AppSettings) -> None:
 
     modules = client.get("/api/mib/core/modules", headers=headers)
     assert modules.status_code == 200
-    assert {item["name"] for item in modules.json()} == {"camera", "health"}
+    catalog = modules.json()
+    assert catalog["total"] == 2
+    assert catalog["present"] == 2
+    assert catalog["enabled"] == 2
+    assert {item["name"] for item in catalog["modules"]} == {"camera", "health"}
+    assert catalog["modules"][0]["description"]
+
+    status = client.get("/api/mib/core/status", headers=headers)
+    assert status.status_code == 200
+    assert status.json()["status"] == "ok"
+    assert status.json()["modules"] == {"total": 2, "present": 2, "enabled": 2}
 
     response = client.get("/api/mib/core/capabilities", headers=headers)
     assert response.status_code == 200

@@ -16,6 +16,7 @@ from src.core.init import ModuleInitializer
 from src.core.logging import configure_logging
 from src.core.rate_limit import RateLimiter
 from src.core.router import build_route_tree
+from src.core.routes import public_router
 from src.core.routes import router as core_router
 from src.settings import AppSettings
 
@@ -42,6 +43,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
             allow_headers=["Authorization", "Content-Type"],
         )
     app.include_router(auth_router)
+    app.include_router(public_router)
     app.include_router(core_router)
 
     modules_package = import_module("src.modules")

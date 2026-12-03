@@ -4,27 +4,15 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from datetime import datetime
 
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from src import __version__
 from src.core.auth import require_user
 from src.modules.health.domain.checks import Check, load_checks
 from src.modules.health.domain.checks.base import CheckResult
 
 router = APIRouter()
-
-
-@router.get("")
-def health() -> dict[str, str]:
-    """Сообщить о состоянии самого сервиса без аутентификации."""
-    return {
-        "status": "ok",
-        "version": __version__,
-        "time": datetime.now().astimezone().isoformat(timespec="seconds"),
-    }
 
 
 @router.get("/checks")

@@ -1,18 +1,58 @@
-"""Центральные API каталога модулей и дерева маршрутов."""
+"""Центральные API состояния сервиса, каталога модулей и маршрутов."""
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 
+from src import __version__
 from src.core.auth import require_user
 from src.core.db import ModuleStore
 
 router = APIRouter(prefix="/api/mib/core")
+public_router = APIRouter()
 
 
 def _store(request: Request) -> ModuleStore:
     """Вернуть хранилище каталога из состояния приложения."""
     return request.app.state.module_store
+
+
+def _service_state() -> dict[str, str]:
+    """Сформировать базовый ответ о состоянии сервиса."""
+    return {
+        "status": "ok",
+        "version": __version__,
+        "time": datetime.now().astimezone().isoformat(timespec="seconds"),
+    }
+
+
+def _module_counts(store: ModuleStore) -> dict[str, int]:
+    """Посчитать всего, доступных и включённых модулей в каталоге."""
+    modules = store.list_modules()
+    return {
+        "total": len(modules),
+        "present": sum(1 for item in modules if item.present),
+        "enabled": sum(1 for item in modules if item.enabled and item.present),
+    }
+
+
+@public_router.get("/api/mib/health")
+def public_health() -> dict[str, str]:
+    """Сообщить о состоянии сервиса без аутентификации."""
+    return _service_state()
+
+
+@router.get("/status")
+def service_status(
+    request: Request,
+    user: str = Depends(require_user),
+) -> dict[str, object]:
+    """Вернуть состояние сервиса и сводку по модулям после авторизации."""
+    state: dict[str, object] = dict(_service_state())
+    state["modules"] = _module_counts(_store(request))
+    return state
 
 
 def _set_enabled(request: Request, name: str, enabled: bool) -> dict[str, object]:
@@ -26,21 +66,28 @@ def _set_enabled(request: Request, name: str, enabled: bool) -> dict[str, object
 def list_modules(
     request: Request,
     user: str = Depends(require_user),
-) -> list[dict[str, object]]:
-    """Вернуть каталог всех известных приложению модулей."""
-    return [
-        {
-            "name": item.name,
-            "prefix": item.prefix,
-            "version": item.version,
-            "title": item.title,
-            "description": item.description,
-            "instructions": item.instructions,
-            "enabled": item.enabled,
-            "present": item.present,
-        }
-        for item in _store(request).list_modules()
-    ]
+) -> dict[str, object]:
+    """Вернуть счётчики и описания всех известных приложению модулей."""
+    store = _store(request)
+    records = store.list_modules()
+    modules: list[dict[str, object]] = []
+    for item in records:
+        endpoints = store.list_endpoints(item.name)
+        modules.append(
+            {
+                "name": item.name,
+                "prefix": item.prefix,
+                "version": item.version,
+                "title": item.title,
+                "description": item.description,
+                "instructions": item.instructions,
+                "enabled": item.enabled,
+                "present": item.present,
+                "endpoints": len(endpoints),
+                "panels": sum(1 for endpoint in endpoints if endpoint.is_panel),
+            }
+        )
+    return {**_module_counts(store), "modules": modules}
 
 
 @router.get("/capabilities")

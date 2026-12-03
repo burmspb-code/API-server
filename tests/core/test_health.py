@@ -1,4 +1,4 @@
-"""Тесты self-check модуля здоровья."""
+"""Тесты публичного self-check центрального модуля."""
 
 from fastapi.testclient import TestClient
 
