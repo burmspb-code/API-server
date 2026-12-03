@@ -32,7 +32,7 @@ def test_settings_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.core.jwt_expires_in == 2592000
     assert settings.core.hls_ttl == 300
     assert settings.core.cors_origins == ()
-    assert settings.camera.frigate_base_url == "http://frigate.test"
-    assert settings.camera.max_events_limit == 200
-    assert settings.camera.profiles_path.name == ".profiles"
-    assert settings.health.checks_file.name == "health-checks.json"
+    assert settings.modules["camera"].frigate_base_url == "http://frigate.test"
+    assert settings.modules["camera"].max_events_limit == 200
+    assert settings.modules["camera"].profiles_path.name == ".profiles"
+    assert settings.modules["health"].checks_file.name == "health-checks.json"

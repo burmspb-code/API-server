@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import paho.mqtt.client as mqtt
 
-from src.modules.camera.settings import CameraSettings
+from src.modules.camera.config import CameraSettings
 
 
 class MqttError(RuntimeError):

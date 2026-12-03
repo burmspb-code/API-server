@@ -99,15 +99,18 @@ def make_client(
     """Собрать тестовый клиент с фиктивным вышестоящим сервисом."""
     local_settings = replace(
         settings,
-        camera=replace(
-            settings.camera,
-            profiles_path=tmp_path / ".profiles",
-            outbox_path=tmp_path / "outbox",
-        ),
+        modules={
+            **settings.modules,
+            "camera": replace(
+                settings.modules["camera"],
+                profiles_path=tmp_path / ".profiles",
+                outbox_path=tmp_path / "outbox",
+            ),
+        },
     )
-    local_settings.camera.profiles_path.write_text(PROFILE_JSON, encoding="utf-8")
-    local_settings.camera.outbox_path.mkdir()
-    (local_settings.camera.outbox_path / "one.bin").write_bytes(b"x" * 100)
+    local_settings.modules["camera"].profiles_path.write_text(PROFILE_JSON, encoding="utf-8")
+    local_settings.modules["camera"].outbox_path.mkdir()
+    (local_settings.modules["camera"].outbox_path / "one.bin").write_bytes(b"x" * 100)
 
     app = create_app(local_settings)
     app.state.frigate = fake
@@ -178,7 +181,7 @@ def test_events_are_sorted_filtered_and_signed(
     )
     assert all(event["time"] < NOW - 50 for event in events)
     assert all("?token=" in event["snapshot_url"] for event in events)
-    assert fake.requested_limits[0] <= settings.camera.max_events_limit
+    assert fake.requested_limits[0] <= settings.modules["camera"].max_events_limit
 
 
 def test_event_limit_is_capped(settings: AppSettings, tmp_path) -> None:
@@ -203,8 +206,8 @@ def test_event_limit_is_capped(settings: AppSettings, tmp_path) -> None:
     )
 
     assert response.status_code == 200
-    assert len(response.json()) == settings.camera.max_events_limit
-    assert fake.requested_limits[0] == settings.camera.max_events_limit
+    assert len(response.json()) == settings.modules["camera"].max_events_limit
+    assert fake.requested_limits[0] == settings.modules["camera"].max_events_limit
 
 
 def test_snapshot_accepts_media_token(settings: AppSettings, tmp_path) -> None:
