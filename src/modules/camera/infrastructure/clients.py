@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator
 
 import httpx
 
-from src.modules.camera.settings import CameraSettings
+from src.modules.camera.config import CameraSettings
 
 CLIP_HEADERS = ("content-type", "content-range", "content-length", "accept-ranges")
 

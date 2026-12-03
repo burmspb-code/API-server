@@ -7,11 +7,11 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from src.modules.health.checks.base import Check
-from src.modules.health.checks.disk import DiskCheck
-from src.modules.health.checks.docker import DockerCheck
-from src.modules.health.checks.http import HttpCheck
-from src.modules.health.checks.systemd import SystemdCheck
+from src.modules.health.domain.checks.base import Check
+from src.modules.health.domain.checks.disk import DiskCheck
+from src.modules.health.domain.checks.docker import DockerCheck
+from src.modules.health.domain.checks.http import HttpCheck
+from src.modules.health.domain.checks.systemd import SystemdCheck
 
 _FACTORIES: dict[str, Callable[[dict[str, Any]], Check]] = {
     "http": lambda spec: HttpCheck(

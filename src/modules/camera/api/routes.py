@@ -8,7 +8,7 @@ from typing import Literal
 from urllib.parse import quote
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 
@@ -22,13 +22,18 @@ from src.core.auth import (
     require_user,
 )
 from src.core.config import CoreSettings
-from src.modules.camera.clients import FrigateClient, Go2RTCClient
-from src.modules.camera.files import QueueCache, cached_queue_size, read_profile
-from src.modules.camera.hls import rewrite_playlist
-from src.modules.camera.mqtt import MqttClient, MqttError
-from src.modules.camera.settings import CameraSettings
+from src.modules.camera.config import CameraSettings
+from src.modules.camera.domain.events import is_stale
+from src.modules.camera.domain.hls import rewrite_playlist
+from src.modules.camera.infrastructure.clients import FrigateClient, Go2RTCClient
+from src.modules.camera.infrastructure.files import (
+    QueueCache,
+    cached_queue_size,
+    read_profile,
+)
+from src.modules.camera.infrastructure.mqtt import MqttClient, MqttError
 
-router = APIRouter(prefix="/api/mib")
+router = APIRouter()
 
 
 class ControlRequest(BaseModel):
@@ -74,14 +79,7 @@ def get_mqtt(request: Request) -> MqttClient:
     return MqttClient(camera_settings(request))
 
 
-def _is_stale(event: dict, retention_days: int) -> bool:
-    """Вернуть True, если событие старше окна хранения."""
-    started = float(event.get("start_time", 0.0))
-    cutoff = datetime.now().astimezone().timestamp() - retention_days * 86400
-    return started < cutoff
-
-
-@router.get("/camera/status")
+@router.get("/status")
 async def camera_status(
     request: Request,
     user: str = Depends(require_user),
@@ -103,7 +101,7 @@ async def camera_status(
         camera = {}
         fps = 0.0
 
-    cache: QueueCache = request.app.state.queue_cache
+    cache: QueueCache = request.app.state.camera_queue_cache
     queue_bytes = cached_queue_size(
         settings.outbox_path,
         cache,
@@ -121,7 +119,7 @@ async def camera_status(
     }
 
 
-@router.get("/camera/events")
+@router.get("/events")
 async def list_events(
     request: Request,
     limit: int = Query(50, ge=1),
@@ -176,7 +174,7 @@ async def list_events(
     return events[:capped]
 
 
-@router.get("/camera/events/{event_id}/snapshot.jpg")
+@router.get("/events/{event_id}/snapshot.jpg")
 async def event_snapshot(
     event_id: str,
     request: Request,
@@ -189,7 +187,7 @@ async def event_snapshot(
         event = await client.get_event(event_id)
     except httpx.HTTPError as exc:
         raise HTTPException(502, "Event source unavailable") from exc
-    if not event.get("has_snapshot") or _is_stale(event, settings.event_retention_days):
+    if not event.get("has_snapshot") or is_stale(event, settings.event_retention_days):
         raise HTTPException(404, "Snapshot not available")
     try:
         image = await client.get_snapshot(event_id)
@@ -202,7 +200,7 @@ async def event_snapshot(
     return Response(content=image, media_type="image/jpeg")
 
 
-@router.get("/camera/events/{event_id}/clip.mp4")
+@router.get("/events/{event_id}/clip.mp4")
 async def event_clip(
     event_id: str,
     request: Request,
@@ -215,7 +213,7 @@ async def event_clip(
         event = await client.get_event(event_id)
     except httpx.HTTPError as exc:
         raise HTTPException(502, "Event source unavailable") from exc
-    if not event.get("has_clip") or _is_stale(event, settings.event_retention_days):
+    if not event.get("has_clip") or is_stale(event, settings.event_retention_days):
         raise HTTPException(404, "Clip not available")
 
     try:
@@ -237,7 +235,7 @@ async def event_clip(
     )
 
 
-@router.get("/camera/live/token")
+@router.get("/live/token")
 def live_token(
     request: Request,
     user: str = Depends(require_user),
@@ -257,8 +255,8 @@ def live_token(
     }
 
 
-@router.get("/camera/live/main.m3u8")
-@router.get("/camera/live/sub.m3u8")
+@router.get("/live/main.m3u8")
+@router.get("/live/sub.m3u8")
 async def live_master(
     request: Request,
     user: str = Depends(authenticate_hls),
@@ -287,7 +285,7 @@ async def live_master(
     )
 
 
-@router.get("/camera/live/hls/playlist.m3u8")
+@router.get("/live/hls/playlist.m3u8")
 async def live_playlist(
     request: Request,
     playlist_id: str = Query(..., alias="id"),
@@ -314,7 +312,7 @@ async def live_playlist(
     )
 
 
-@router.get("/camera/live/hls/segment.ts")
+@router.get("/live/hls/segment.ts")
 async def live_segment(
     request: Request,
     playlist_id: str = Query(..., alias="id"),
@@ -341,7 +339,7 @@ async def live_segment(
     )
 
 
-@router.post("/camera/control", response_model=ControlResponse)
+@router.post("/control", response_model=ControlResponse)
 async def control_profile(
     payload: ControlRequest,
     request: Request,
@@ -362,3 +360,8 @@ async def control_profile(
     if profile != payload.profile:
         raise HTTPException(503, "Profile confirmation failed")
     return ControlResponse(profile=profile, ok=True, changed_at=changed_at)
+
+
+def register_camera_state(app: FastAPI, _prefix: str) -> None:
+    """Подготовить собственное состояние модуля камеры."""
+    app.state.camera_queue_cache = {}

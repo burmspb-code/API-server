@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.app import create_app
-from src.modules.health.checks import load_checks
+from src.modules.health.domain.checks import load_checks
 from src.settings import AppSettings
 from tests.conftest import TEST_PASSWORD
 
@@ -50,7 +50,10 @@ def configured_client(settings: AppSettings, tmp_path) -> TestClient:
     )
     local_settings = replace(
         settings,
-        health=replace(settings.health, checks_file=config),
+        modules={
+            **settings.modules,
+            "health": replace(settings.modules["health"], checks_file=config),
+        },
     )
     return TestClient(create_app(local_settings))
 
