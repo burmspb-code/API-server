@@ -22,6 +22,7 @@ created: 2026-12-02
 - Шаг 5: центральные API `modules`/`capabilities`/`routes`/`enable|disable`, агрегатор настроек без захардкоженных имён.
 - Шаг 6: инструкция `docs/MODULES.md`, обновлены `README.md`, `docs/API.md`, `docs/ТЗ-проекта.md` (версия 2.0), README модулей.
 - Шаг 7: публичный self-check и `/core/status` перенесены в центральный модуль; `/core/modules` возвращает объект со счётчиками; `health` остался только на проверках сервера; тест self-check перенесён в `tests/core/`.
+- Шаг 8: в модуле `health` добавлен отчёт `/health/security` (порты, ufw, sshd, journald, findings) с политикой в отдельном JSON и панелью в capabilities; 503 только при `critical`.
 - Проверки после каждого шага: `ruff check .` чисто, `pytest -q` — 63 зелёных теста, AST-аудит docstrings — 0 пропусков.
 
 ## Блокировка

@@ -5,14 +5,35 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable
 
-from fastapi import APIRouter, Depends, FastAPI, Request
+from fastapi import APIRouter, Depends, FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
 from src.core.auth import require_user
+from src.modules.health.config import HealthSettings
 from src.modules.health.domain.checks import Check, load_checks
 from src.modules.health.domain.checks.base import CheckResult
+from src.modules.health.domain.security import cached_report
 
 router = APIRouter()
+
+
+def health_settings(request: Request) -> HealthSettings:
+    """Вернуть настройки модуля здоровья из состояния приложения."""
+    return request.app.state.settings.health
+
+
+@router.get("/security")
+def security_report(
+    request: Request,
+    user: str = Depends(require_user),
+    settings: HealthSettings = Depends(health_settings),
+) -> Response:
+    """Вернуть отчёт о безопасности сервера в формате для клиента."""
+    cache: dict[str, tuple[float, dict[str, object]]] = request.app.state.security_cache
+    report = cached_report(settings.security_policy_file, cache)
+    if report["ok"]:
+        return JSONResponse(content=report)
+    return JSONResponse(status_code=503, content=report)
 
 
 @router.get("/checks")
@@ -45,7 +66,8 @@ def _make_check_handler(check: Check) -> Callable[..., Awaitable[JSONResponse]]:
 
 
 def register_check_routes(app: FastAPI, prefix: str) -> None:
-    """Зарегистрировать отдельный маршрут для каждой настроенной проверки."""
+    """Зарегистрировать маршруты проверок и подготовить кэш отчёта."""
+    app.state.security_cache = {}
     checks: dict[str, Check] = getattr(app.state, "health_checks", {})
     if not checks:
         settings = app.state.settings.health

@@ -19,5 +19,13 @@ MANIFEST = ModuleManifest(
             panel_group="health",
             sort_order=10,
         ),
+        EndpointSpec(
+            key="security",
+            path="/api/mib/health/security",
+            title="Безопасность сервера",
+            description="Открытые порты, файервол, SSH и анализ журналов атак.",
+            panel_group="health",
+            sort_order=20,
+        ),
     ),
 )

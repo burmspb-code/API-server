@@ -13,12 +13,16 @@ class HealthSettings:
     """Настройки self-check и списка проверок сервера."""
 
     checks_file: Path
+    security_policy_file: Path
 
     @classmethod
     def from_env(cls) -> HealthSettings:
-        """Вернуть путь к файлу описания проверок из окружения."""
+        """Вернуть пути к описаниям проверок и политики безопасности."""
         return cls(
             checks_file=Path(
                 env_str("HEALTH_CHECKS_FILE", "config/health-checks.json"),
+            ),
+            security_policy_file=Path(
+                env_str("SECURITY_POLICY_FILE", "config/security-policy.json"),
             ),
         )

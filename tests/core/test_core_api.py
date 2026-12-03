@@ -55,7 +55,10 @@ def test_modules_and_capabilities(settings: AppSettings) -> None:
         "live_token",
         "control",
     }
-    assert {panel["key"] for panel in capabilities["health"]["panels"]} == {"checks"}
+    assert {panel["key"] for panel in capabilities["health"]["panels"]} == {
+        "checks",
+        "security",
+    }
 
 
 def test_enable_disable_applies_after_restart(settings: AppSettings) -> None:
