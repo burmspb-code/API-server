@@ -6,7 +6,7 @@ import time
 
 import httpx
 
-from src.modules.health.checks.base import CheckResult, measure
+from src.modules.health.domain.checks.base import CheckResult, measure
 
 
 class HttpCheck:

@@ -6,7 +6,7 @@ from dataclasses import replace
 from fastapi.testclient import TestClient
 
 from src.app import create_app
-from src.modules.camera.mqtt import MqttError
+from src.modules.camera.infrastructure.mqtt import MqttError
 from src.settings import AppSettings
 from tests.conftest import TEST_PASSWORD
 

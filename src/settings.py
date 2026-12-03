@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from dotenv import load_dotenv
 
 from src.core.config import CoreSettings
-from src.modules.camera.settings import CameraSettings
-from src.modules.health.settings import HealthSettings
+from src.modules.camera.config import CameraSettings
+from src.modules.health.config import HealthSettings
 
 
 @dataclass(frozen=True)

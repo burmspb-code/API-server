@@ -11,8 +11,8 @@ from fastapi.responses import JSONResponse
 
 from src import __version__
 from src.core.auth import require_user
-from src.modules.health.checks import Check, load_checks
-from src.modules.health.checks.base import CheckResult
+from src.modules.health.domain.checks import Check, load_checks
+from src.modules.health.domain.checks.base import CheckResult
 
 router = APIRouter(prefix="/api/mib")
 

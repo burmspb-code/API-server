@@ -22,11 +22,16 @@ from src.core.auth import (
     require_user,
 )
 from src.core.config import CoreSettings
-from src.modules.camera.clients import FrigateClient, Go2RTCClient
-from src.modules.camera.files import QueueCache, cached_queue_size, read_profile
-from src.modules.camera.hls import rewrite_playlist
-from src.modules.camera.mqtt import MqttClient, MqttError
-from src.modules.camera.settings import CameraSettings
+from src.modules.camera.config import CameraSettings
+from src.modules.camera.domain.events import is_stale
+from src.modules.camera.domain.hls import rewrite_playlist
+from src.modules.camera.infrastructure.clients import FrigateClient, Go2RTCClient
+from src.modules.camera.infrastructure.files import (
+    QueueCache,
+    cached_queue_size,
+    read_profile,
+)
+from src.modules.camera.infrastructure.mqtt import MqttClient, MqttError
 
 router = APIRouter(prefix="/api/mib")
 
@@ -72,13 +77,6 @@ def get_mqtt(request: Request) -> MqttClient:
     if override is not None:
         return override
     return MqttClient(camera_settings(request))
-
-
-def _is_stale(event: dict, retention_days: int) -> bool:
-    """Вернуть True, если событие старше окна хранения."""
-    started = float(event.get("start_time", 0.0))
-    cutoff = datetime.now().astimezone().timestamp() - retention_days * 86400
-    return started < cutoff
 
 
 @router.get("/camera/status")
@@ -189,7 +187,7 @@ async def event_snapshot(
         event = await client.get_event(event_id)
     except httpx.HTTPError as exc:
         raise HTTPException(502, "Event source unavailable") from exc
-    if not event.get("has_snapshot") or _is_stale(event, settings.event_retention_days):
+    if not event.get("has_snapshot") or is_stale(event, settings.event_retention_days):
         raise HTTPException(404, "Snapshot not available")
     try:
         image = await client.get_snapshot(event_id)
@@ -215,7 +213,7 @@ async def event_clip(
         event = await client.get_event(event_id)
     except httpx.HTTPError as exc:
         raise HTTPException(502, "Event source unavailable") from exc
-    if not event.get("has_clip") or _is_stale(event, settings.event_retention_days):
+    if not event.get("has_clip") or is_stale(event, settings.event_retention_days):
         raise HTTPException(404, "Clip not available")
 
     try:

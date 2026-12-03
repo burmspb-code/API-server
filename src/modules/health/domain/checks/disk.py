@@ -5,7 +5,7 @@ from __future__ import annotations
 import shutil
 import time
 
-from src.modules.health.checks.base import CheckResult, measure
+from src.modules.health.domain.checks.base import CheckResult, measure
 
 
 class DiskCheck:

@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.app import create_app
-from src.modules.health.checks import load_checks
+from src.modules.health.domain.checks import load_checks
 from src.settings import AppSettings
 from tests.conftest import TEST_PASSWORD
 
