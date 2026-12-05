@@ -35,6 +35,8 @@
 | GET | `/api/mib/camera/live/hls/segment.ts` | токен в query | Прокси сегмента |
 | POST | `/api/mib/camera/control` | токен | Установить профиль: `armed` или `disarmed` |
 
+В ответах `/api/mib/core/modules` и `/api/mib/core/capabilities` поле `instructions` содержит **текст** `README.md` модуля, а не путь к файлу. Если файл отсутствует или путь ведёт вне `src/modules/`, возвращается исходное значение манифеста.
+
 ## Соглашения
 
 - Все ответы — JSON, кроме бинарных медиа; ошибки имеют вид `{"detail": "..."}`.

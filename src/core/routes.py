@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
@@ -12,6 +13,21 @@ from src.core.db import ModuleStore
 
 router = APIRouter(prefix="/api/mib/core")
 public_router = APIRouter()
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _instructions_text(path: str) -> str:
+    """Прочитать текст README модуля по пути из манифеста, не отдавая путь наружу."""
+    if not path or not path.endswith(".md"):
+        return path
+    candidate = (PROJECT_ROOT / path).resolve()
+    modules_root = (PROJECT_ROOT / "src" / "modules").resolve()
+    if modules_root not in candidate.parents or not candidate.is_file():
+        return path
+    try:
+        return candidate.read_text(encoding="utf-8").strip()
+    except OSError:
+        return path
 
 
 def _store(request: Request) -> ModuleStore:
@@ -80,7 +96,7 @@ def list_modules(
                 "version": item.version,
                 "title": item.title,
                 "description": item.description,
-                "instructions": item.instructions,
+                "instructions": _instructions_text(item.instructions),
                 "enabled": item.enabled,
                 "present": item.present,
                 "endpoints": len(endpoints),
@@ -119,7 +135,7 @@ def capabilities(
                 "version": module.version,
                 "title": module.title,
                 "description": module.description,
-                "instructions": module.instructions,
+                "instructions": _instructions_text(module.instructions),
                 "panels": panels,
             }
         )
