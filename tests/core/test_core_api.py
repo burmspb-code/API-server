@@ -3,6 +3,7 @@
 from fastapi.testclient import TestClient
 
 from src.app import create_app
+from src.core.routes import _instructions_text
 from src.settings import AppSettings
 from tests.conftest import TEST_PASSWORD
 
@@ -40,6 +41,9 @@ def test_modules_and_capabilities(settings: AppSettings) -> None:
     assert catalog["enabled"] == 2
     assert {item["name"] for item in catalog["modules"]} == {"camera", "health"}
     assert catalog["modules"][0]["description"]
+    for item in catalog["modules"]:
+        assert "README.md" not in item["instructions"]
+        assert len(item["instructions"]) > 100
 
     status = client.get("/api/mib/core/status", headers=headers)
     assert status.status_code == 200
@@ -59,6 +63,14 @@ def test_modules_and_capabilities(settings: AppSettings) -> None:
         "checks",
         "security",
     }
+
+
+def test_instructions_text_rejects_paths_outside_modules() -> None:
+    """Чтение разрешено только для markdown внутри каталога модулей."""
+    assert _instructions_text("src/modules/camera/README.md").startswith("#")
+    assert _instructions_text("../../.env") == "../../.env"
+    assert _instructions_text("src/modules/camera/manifest.py") == "src/modules/camera/manifest.py"
+    assert _instructions_text("src/modules/missing/README.md") == "src/modules/missing/README.md"
 
 
 def test_enable_disable_applies_after_restart(settings: AppSettings) -> None:
