@@ -24,6 +24,7 @@ created: 2026-12-06
 - Шаг 8: деплой на `mib-server` выполнен, сервис активен.
 - Шаг 9: документация обновлена (`docs/API.md`, `docs/MODULES.md`).
 - 2026-12-06: наработки синхронизированы из `_agent-kit`; слабая модель переключена на `neuralgate/nvidia/nemotron-3.5-lightning:free` (ID `zai/glm-4.7-flash` недоступен, `NEURALGATE_API_KEY` задан), обновлены `.opencode/commands/o/`, `opencode.json` и документация.
+- 2026-12-06: `/o/update` — универсальные файлы заново синхронизированы из `_agent-kit` (добавлена команда `/o/reset`), локальный выбор моделей сохранён в `opencode.json` и frontmatter команд.
 
 ## Блокировка
 Нет.
