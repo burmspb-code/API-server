@@ -46,4 +46,6 @@ created: 2026-12-02
 - `closed/basic-functionality.md` — предыдущая архитектура описана там; при правках сверять контракт, ТЗ и деплой.
 
 ## Связи
-- [MobileGateway / Фиксы подключения модулей](../../MobileGateway/docs/topics/module_connection_fixes.md) — 2026-12-05 `instructions` теперь текст README; клиент показывает его раскрывающимся блоком, проверить после деплоя.
+- [MobileGateway / Фиксы подключения модулей](../../MobileGateway/docs/topics/closed/module_connection_fixes.md) — 2026-12-05 `instructions` теперь текст README; клиент показывает его раскрывающимся блоком, проверить после деплоя.
+- [MobileGateway / Фиксы подключения модулей](../../MobileGateway/docs/topics/closed/module_connection_fixes.md) — 2026-12-06 закрыта.
+- [Деплой](deployment.md) — 2026-12-06 затронут `README.md` при переключении слабой модели на Nemotron; сверить при деплое версии 2.0.
