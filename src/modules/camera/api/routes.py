@@ -227,6 +227,7 @@ async def event_clip(
         raise HTTPException(404, "Clip not available")
     if upstream_status not in (200, 206):
         raise HTTPException(502, "Clip source unavailable")
+    headers.pop("content-length", None)
     return StreamingResponse(
         body,
         status_code=upstream_status,
@@ -270,6 +271,8 @@ async def live_master(
         playlist = await get_go2rtc(request).get_master_playlist(src)
     except httpx.HTTPError as exc:
         raise HTTPException(503, "Live stream unavailable") from exc
+    if not playlist.strip():
+        raise HTTPException(503, "Live stream unavailable")
     token = request.query_params.get("token")
     if token is None:
         token = create_token(core_cfg.hls_secret, user, HLS_TOKEN_TYPE, core_cfg.hls_ttl)
@@ -297,6 +300,8 @@ async def live_playlist(
         playlist = await get_go2rtc(request).get_media_playlist({"id": playlist_id})
     except httpx.HTTPError as exc:
         raise HTTPException(503, "Live stream unavailable") from exc
+    if not playlist.strip():
+        raise HTTPException(503, "Live stream unavailable")
     token = request.query_params.get("token")
     if token is None:
         token = create_token(core_cfg.hls_secret, user, HLS_TOKEN_TYPE, core_cfg.hls_ttl)
@@ -331,6 +336,7 @@ async def live_segment(
     if upstream_status != 200:
         raise HTTPException(503, "Live stream unavailable")
     headers["Cache-Control"] = "no-store"
+    headers.pop("content-length", None)
     return StreamingResponse(
         body,
         status_code=upstream_status,

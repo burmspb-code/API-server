@@ -53,7 +53,7 @@ class CoreSettings:
             jwt_secret=env_str("JWT_SECRET"),
             jwt_expires_in=env_int("JWT_EXPIRES_IN", 2592000),
             hls_secret=env_str("HLS_TOKEN_SECRET"),
-            hls_ttl=env_int("HLS_TOKEN_TTL", 300),
+            hls_ttl=env_int("HLS_TOKEN_TTL", 600),
             log_level=env_str("LOG_LEVEL", "INFO"),
             cors_origins=tuple(
                 origin.strip()

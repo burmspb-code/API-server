@@ -25,6 +25,7 @@ created: 2026-12-02
 - Шаг 7: публичный self-check и `/core/status` перенесены в центральный модуль; `/core/modules` возвращает объект со счётчиками; `health` остался только на проверках сервера; тест self-check перенесён в `tests/core/`.
 - Шаг 8: в модуле `health` добавлен отчёт `/health/security` (порты, ufw, sshd, journald, findings) с политикой в отдельном JSON и панелью в capabilities; 503 только при `critical`.
 - Шаг 9: `instructions` в `/core/modules` и `/core/capabilities` заменён с пути на содержимое `README.md`; чтение ограничено markdown внутри `src/modules/`, документировано в `docs/API.md`.
+- 2026-12-06 после деплоя проверен живой API: `/api/mib/health`, `/core/status`, `/core/modules`, `/core/capabilities`, `/core/routes`, `/health/checks`, `/health/security`, `/camera/status`, `/camera/events` — все 200; `instructions` содержит текст README.
 - Проверки после каждого шага: `ruff check .` чисто, `pytest -q` — 70 зелёных тестов, AST-аудит docstrings — 0 пропусков.
 
 ## Блокировка
@@ -45,4 +46,7 @@ created: 2026-12-02
 - `closed/basic-functionality.md` — предыдущая архитектура описана там; при правках сверять контракт, ТЗ и деплой.
 
 ## Связи
-- [MobileGateway / Фиксы подключения модулей](../../MobileGateway/docs/topics/module_connection_fixes.md) — 2026-12-05 `instructions` теперь текст README; клиент показывает его раскрывающимся блоком, проверить после деплоя.
+- [MobileGateway / Фиксы подключения модулей](../../MobileGateway/docs/topics/closed/module_connection_fixes.md) — 2026-12-05 `instructions` теперь текст README; клиент показывает его раскрывающимся блоком, проверить после деплоя.
+- [MobileGateway / Фиксы подключения модулей](../../MobileGateway/docs/topics/closed/module_connection_fixes.md) — 2026-12-06 закрыта.
+- [Деплой](closed/deployment.md) — 2026-12-06 `README.md` затронут при локальных переключениях слабой модели (сначала Nemotron, затем `zai/glm-4.5-flash`); тема закрыта, сверить при деплое версии 2.0.
+- [Работа с камерой](camera-work.md) — 2026-12-06 создана тема; исправлены HLS-пути, перезапись сегментов, httpx-таймаут и пустой плейлист в `src/modules/camera/`, затронуты `README.md`, `docs/API.md` — сверять манифест и контракт.
