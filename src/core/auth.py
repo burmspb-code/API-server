@@ -110,28 +110,23 @@ def authenticate_media(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     settings: CoreSettings = Depends(core_settings),
 ) -> str:
-    """Проверить медиа-токен из query или токен доступа Bearer."""
+    """Проверить медиа-токен из query или Bearer без лимита запросов (отладка видео)."""
     query_token = request.query_params.get("token")
     if query_token:
         try:
-            subject = decode_token(query_token, settings.hls_secret, MEDIA_TOKEN_TYPE)
+            return decode_token(query_token, settings.hls_secret, MEDIA_TOKEN_TYPE)
         except jwt.PyJWTError as exc:
             raise unauthorized("Invalid media token") from exc
-        key = f"media:{query_token}"
-    else:
-        if credentials is None:
-            raise unauthorized()
-        try:
-            subject = decode_token(
-                credentials.credentials,
-                settings.jwt_secret,
-                ACCESS_TOKEN_TYPE,
-            )
-        except jwt.PyJWTError as exc:
-            raise unauthorized("Invalid or expired token") from exc
-        key = f"token:{credentials.credentials}"
-    _limit_request(request, key)
-    return subject
+    if credentials is None:
+        raise unauthorized()
+    try:
+        return decode_token(
+            credentials.credentials,
+            settings.jwt_secret,
+            ACCESS_TOKEN_TYPE,
+        )
+    except jwt.PyJWTError as exc:
+        raise unauthorized("Invalid or expired token") from exc
 
 
 def authenticate_hls(
@@ -139,28 +134,23 @@ def authenticate_hls(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     settings: CoreSettings = Depends(core_settings),
 ) -> str:
-    """Проверить HLS-токен из query или Bearer-токен доступа."""
+    """Проверить HLS-токен из query или Bearer без лимита запросов (отладка видео)."""
     query_token = request.query_params.get("token")
     if query_token:
         try:
-            subject = decode_token(query_token, settings.hls_secret, HLS_TOKEN_TYPE)
+            return decode_token(query_token, settings.hls_secret, HLS_TOKEN_TYPE)
         except jwt.PyJWTError as exc:
             raise unauthorized("Invalid HLS token") from exc
-        key = f"hls:{query_token}"
-    else:
-        if credentials is None:
-            raise unauthorized()
-        try:
-            subject = decode_token(
-                credentials.credentials,
-                settings.jwt_secret,
-                ACCESS_TOKEN_TYPE,
-            )
-        except jwt.PyJWTError as exc:
-            raise unauthorized("Invalid or expired token") from exc
-        key = f"token:{credentials.credentials}"
-    _limit_request(request, key)
-    return subject
+    if credentials is None:
+        raise unauthorized()
+    try:
+        return decode_token(
+            credentials.credentials,
+            settings.jwt_secret,
+            ACCESS_TOKEN_TYPE,
+        )
+    except jwt.PyJWTError as exc:
+        raise unauthorized("Invalid or expired token") from exc
 
 
 @router.post("/auth/login", response_model=LoginResponse)
