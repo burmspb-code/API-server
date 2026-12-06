@@ -49,3 +49,4 @@ created: 2026-12-02
 - [MobileGateway / Фиксы подключения модулей](../../MobileGateway/docs/topics/closed/module_connection_fixes.md) — 2026-12-05 `instructions` теперь текст README; клиент показывает его раскрывающимся блоком, проверить после деплоя.
 - [MobileGateway / Фиксы подключения модулей](../../MobileGateway/docs/topics/closed/module_connection_fixes.md) — 2026-12-06 закрыта.
 - [Деплой](closed/deployment.md) — 2026-12-06 `README.md` затронут при локальных переключениях слабой модели (сначала Nemotron, затем `zai/glm-4.5-flash`); тема закрыта, сверить при деплое версии 2.0.
+- [Работа с камерой](camera-work.md) — 2026-12-06 создана тема; файлы `src/modules/camera/` пересекаются, сверять манифест и контракт.
