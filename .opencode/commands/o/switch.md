@@ -1,6 +1,6 @@
 ---
 description: Сменить текущую тему (аргумент — название или номер)
-model: neuralgate/nvidia/nemotron-3.5-lightning:free
+model: zai/glm-4.5-flash
 ---
 
 Выполни сценарий «`/o/switch`» из `docs/workflow.md`. Выбранная тема: $ARGUMENTS.

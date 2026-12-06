@@ -25,6 +25,7 @@ created: 2026-12-06
 - Шаг 9: документация обновлена (`docs/API.md`, `docs/MODULES.md`).
 - 2026-12-06: наработки синхронизированы из `_agent-kit`; слабая модель переключена на `neuralgate/nvidia/nemotron-3.5-lightning:free` (ID `zai/glm-4.7-flash` недоступен, `NEURALGATE_API_KEY` задан), обновлены `.opencode/commands/o/`, `opencode.json` и документация.
 - 2026-12-06: `/o/update` — универсальные файлы заново синхронизированы из `_agent-kit` (добавлена команда `/o/reset`), локальный выбор моделей сохранён в `opencode.json` и frontmatter команд.
+- 2026-12-06: `/o/model-weak` — слабая модель локально переключена на `zai/glm-4.5-flash`; обновлены `opencode.json`, `model:` в 7 командах, `README.md`, `AGENTS.md`, `КОМАНДЫ.md`, `docs/agent-settings.md`.
 
 ## Блокировка
 Нет.

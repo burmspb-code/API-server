@@ -48,4 +48,4 @@ created: 2026-12-02
 ## Связи
 - [MobileGateway / Фиксы подключения модулей](../../MobileGateway/docs/topics/closed/module_connection_fixes.md) — 2026-12-05 `instructions` теперь текст README; клиент показывает его раскрывающимся блоком, проверить после деплоя.
 - [MobileGateway / Фиксы подключения модулей](../../MobileGateway/docs/topics/closed/module_connection_fixes.md) — 2026-12-06 закрыта.
-- [Деплой](deployment.md) — 2026-12-06 затронут `README.md` при переключении слабой модели на Nemotron; сверить при деплое версии 2.0.
+- [Деплой](deployment.md) — 2026-12-06 `README.md` затронут при локальных переключениях слабой модели (сначала Nemotron, затем `zai/glm-4.5-flash`); сверить при деплое версии 2.0.
