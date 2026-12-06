@@ -19,9 +19,9 @@ MEDIA_PLAYLIST = (
     "#EXTM3U\n"
     "#EXT-X-TARGETDURATION:1\n"
     "#EXTINF:0.5,\n"
-    "hls/segment.ts?id=abc123&n=1\n"
+    "segment.ts?id=abc123&n=1\n"
     "#EXTINF:0.5,\n"
-    "hls/segment.ts?id=abc123&n=2\n"
+    "segment.ts?id=abc123&n=2\n"
     "#EXT-X-ENDLIST\n"
 )
 
@@ -29,9 +29,10 @@ MEDIA_PLAYLIST = (
 class FakeGo2RTC:
     """Детерминированная заглушка API go2rtc."""
 
-    def __init__(self, broken: bool = False) -> None:
+    def __init__(self, broken: bool = False, empty: bool = False) -> None:
         """Подготовить плейлисты и журнал запросов."""
         self.broken = broken
+        self.empty = empty
         self.sources: list[str] = []
         self.playlist_ids: list[str] = []
         self.segment_params: list[dict[str, str | int]] = []
@@ -41,14 +42,14 @@ class FakeGo2RTC:
         if self.broken:
             raise httpx.ConnectError("go2rtc offline")
         self.sources.append(src)
-        return MASTER_PLAYLIST
+        return "" if self.empty else MASTER_PLAYLIST
 
     async def get_media_playlist(self, params: dict[str, str]) -> str:
         """Вернуть медиа-плейлист с относительными URI сегментов."""
         if self.broken:
             raise httpx.ConnectError("go2rtc offline")
         self.playlist_ids.append(params["id"])
-        return MEDIA_PLAYLIST
+        return "" if self.empty else MEDIA_PLAYLIST
 
     async def stream_segment(
         self,
@@ -193,3 +194,42 @@ def test_unavailable_upstream_returns_503(settings: AppSettings) -> None:
 
     assert response.status_code == 503
     assert response.json() == {"detail": "Live stream unavailable"}
+
+
+def test_empty_playlists_return_503(settings: AppSettings) -> None:
+    """Пустой плейлист go2rtc означает недоступный поток."""
+    client = make_client(settings, FakeGo2RTC(empty=True))
+    query = hls_query(settings)
+
+    assert client.get("/api/mib/camera/live/main.m3u8", params=query).status_code == 503
+    assert (
+        client.get(
+            "/api/mib/camera/live/hls/playlist.m3u8",
+            params={"id": "abc123", **query},
+        ).status_code
+        == 503
+    )
+
+
+def test_go2rtc_requests_use_api_paths(settings: AppSettings) -> None:
+    """Медиа-плейлист и сегмент запрашиваются по путям /api/hls/."""
+    requested: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        """Записать путь и вернуть плейлист или байты сегмента."""
+        requested.append(request.url.path)
+        if request.url.path.endswith("playlist.m3u8"):
+            return httpx.Response(200, text=MEDIA_PLAYLIST)
+        return httpx.Response(200, content=b"ts-bytes", headers={"content-type": "video/mp2t"})
+
+    app = create_app(settings)
+    app.state.http_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    client = TestClient(app)
+    query = {"id": "abc123", **hls_query(settings)}
+
+    assert client.get("/api/mib/camera/live/hls/playlist.m3u8", params=query).status_code == 200
+    assert (
+        client.get("/api/mib/camera/live/hls/segment.ts", params={**query, "n": 1}).status_code
+        == 200
+    )
+    assert requested == ["/api/hls/playlist.m3u8", "/api/hls/segment.ts"]

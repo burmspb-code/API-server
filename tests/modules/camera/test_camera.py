@@ -88,7 +88,13 @@ class FakeFrigate:
             """Отдавать фиктивные байты клипа."""
             yield b"mp4-bytes"
 
-        return (206 if range_header else 200, {"content-type": "video/mp4"}, body())
+        headers = {
+            "content-type": "video/mp4",
+            "content-length": "9",
+            "content-range": "bytes 0-8/9",
+            "accept-ranges": "bytes",
+        }
+        return (206 if range_header else 200, headers, body())
 
 
 def make_client(
@@ -281,6 +287,8 @@ def test_clip_streams_with_range(settings: AppSettings, tmp_path) -> None:
 
     assert response.status_code == 206
     assert response.content == b"mp4-bytes"
+    assert response.headers["content-range"] == "bytes 0-8/9"
+    assert "content-length" not in response.headers
     assert fake.clip_ranges == ["bytes=0-99"]
 
 
