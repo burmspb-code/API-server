@@ -8,7 +8,9 @@ import httpx
 
 from src.modules.camera.config import CameraSettings
 
-CLIP_HEADERS = ("content-type", "content-range", "content-length", "accept-ranges")
+# content-length намеренно не пробрасывается: при потоковой передаче число
+# отданных байтов может не совпасть с заголовком источника, и uvicorn ответит 500.
+STREAM_HEADERS = ("content-type", "content-range", "accept-ranges")
 
 
 class FrigateClient:
@@ -67,15 +69,12 @@ class FrigateClient:
             "GET",
             f"{self._settings.frigate_base_url}/api/events/{event_id}/clip.mp4",
             headers=headers,
-        )
-        response = await self._client.send(
-            request,
-            stream=True,
             timeout=self._settings.frigate_timeout,
         )
+        response = await self._client.send(request, stream=True)
         response_headers = {
             name: response.headers[name]
-            for name in CLIP_HEADERS
+            for name in STREAM_HEADERS
             if name in response.headers
         }
 
@@ -120,7 +119,7 @@ class Go2RTCClient:
     async def get_media_playlist(self, params: dict[str, str]) -> str:
         """Вернуть медиа-плейлист по идентификатору потока."""
         response = await self._client.get(
-            f"{self._settings.go2rtc_base_url}/hls/playlist.m3u8",
+            f"{self._settings.go2rtc_base_url}/api/hls/playlist.m3u8",
             params=params,
             timeout=self._timeout(),
         )
@@ -134,17 +133,14 @@ class Go2RTCClient:
         """Открыть поток сегмента и вернуть статус, заголовки и итератор байтов."""
         request = self._client.build_request(
             "GET",
-            f"{self._settings.go2rtc_base_url}/hls/segment.ts",
+            f"{self._settings.go2rtc_base_url}/api/hls/segment.ts",
             params=params,
-        )
-        response = await self._client.send(
-            request,
-            stream=True,
             timeout=self._timeout(),
         )
+        response = await self._client.send(request, stream=True)
         response_headers = {
             name: response.headers[name]
-            for name in CLIP_HEADERS
+            for name in STREAM_HEADERS
             if name in response.headers
         }
 

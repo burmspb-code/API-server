@@ -2,9 +2,19 @@
 
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
+SOURCE_PATHS = frozenset({"playlist.m3u8", "segment.ts", "segment.m4s", "init.mp4"})
+
+
+def _is_source_uri(path: str) -> bool:
+    """Определить, является ли путь строкой плейлиста go2rtc."""
+    cleaned = path.lstrip("/")
+    if cleaned.startswith("hls/"):
+        cleaned = cleaned[4:]
+    return cleaned in SOURCE_PATHS
+
 
 def rewrite_playlist(text: str, target: str, token: str) -> str:
-    """Заменить относительные URI строк на наш маршрут с токеном."""
+    """Заменить URI go2rtc в плейлисте на маршрут сервиса с токеном."""
     lines: list[str] = []
     for line in text.splitlines():
         stripped = line.strip()
@@ -12,7 +22,7 @@ def rewrite_playlist(text: str, target: str, token: str) -> str:
             lines.append(line)
             continue
         parts = urlsplit(stripped)
-        if not parts.path.lstrip("/").startswith("hls/"):
+        if parts.scheme or parts.netloc or not _is_source_uri(parts.path):
             lines.append(line)
             continue
         query = dict(parse_qsl(parts.query, keep_blank_values=True))
