@@ -41,6 +41,7 @@ class ModuleManifest:
     title: str
     description: str = ""
     instructions: str = ""
+    client_description: str = ""
     endpoints: tuple[EndpointSpec, ...] = ()
 
 
@@ -74,6 +75,8 @@ def validate_manifest(manifest: ModuleManifest, *, expected_name: str) -> None:
         raise ValueError(f"недопустимый префикс: {manifest.prefix!r}")
     if not manifest.title:
         raise ValueError("отсутствует заголовок модуля")
+    if not manifest.client_description:
+        raise ValueError("отсутствует описание для клиента")
     keys: set[str] = set()
     for endpoint in manifest.endpoints:
         if endpoint.key in keys:

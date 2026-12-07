@@ -21,6 +21,7 @@ class ModuleRecord:
     title: str
     description: str
     instructions: str
+    client_description: str
     manifest_hash: str
     enabled: bool
     present: bool
@@ -57,6 +58,7 @@ def _module_from_row(row: sqlite3.Row) -> ModuleRecord:
         title=str(row["title"]),
         description=str(row["description"]),
         instructions=str(row["instructions"]),
+        client_description=str(row["client_description"]),
         manifest_hash=str(row["manifest_hash"]),
         enabled=bool(row["enabled"]),
         present=bool(row["present"]),
@@ -136,6 +138,15 @@ class ModuleStore:
                     ON module_endpoints(module_name);
                 """
             )
+            columns = {
+                row["name"]
+                for row in connection.execute("PRAGMA table_info(modules)").fetchall()
+            }
+            if "client_description" not in columns:
+                connection.execute(
+                    "ALTER TABLE modules ADD COLUMN "
+                    "client_description TEXT NOT NULL DEFAULT ''"
+                )
             connection.commit()
 
     def upsert_module(
@@ -148,6 +159,7 @@ class ModuleStore:
         title: str,
         description: str,
         instructions: str,
+        client_description: str,
         manifest_hash: str,
         present: bool = True,
     ) -> None:
@@ -159,8 +171,9 @@ class ModuleStore:
                     """
                     INSERT INTO modules (
                         name, package, prefix, version, title, description,
-                        instructions, manifest_hash, present, installed_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        instructions, client_description, manifest_hash,
+                        present, installed_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(name) DO UPDATE SET
                         package = excluded.package,
                         prefix = excluded.prefix,
@@ -168,6 +181,7 @@ class ModuleStore:
                         title = excluded.title,
                         description = excluded.description,
                         instructions = excluded.instructions,
+                        client_description = excluded.client_description,
                         manifest_hash = excluded.manifest_hash,
                         present = excluded.present,
                         updated_at = excluded.updated_at
@@ -180,6 +194,7 @@ class ModuleStore:
                         title,
                         description,
                         instructions,
+                        client_description,
                         manifest_hash,
                         int(present),
                         now,

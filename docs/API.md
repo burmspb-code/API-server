@@ -31,13 +31,14 @@
 | GET | `/api/mib/camera/events/{id}/snapshot.jpg` | токен в query | Снимок события (JPEG) |
 | GET | `/api/mib/camera/events/{id}/clip.mp4` | токен в query | Клип с поддержкой `Range` |
 | GET | `/api/mib/camera/live/token` | токен | Выдать короткий HLS-токен |
+| GET | `/api/mib/camera/live/info` | токен в query | Параметры забронированного потока и URL медиа-плейлиста; 503, если потока нет |
 | GET | `/api/mib/camera/live/main.m3u8` | токен в query | Master-плейлист основного потока |
 | GET | `/api/mib/camera/live/sub.m3u8` | токен в query | Master-плейлист экономного потока |
 | GET | `/api/mib/camera/live/hls/playlist.m3u8` | токен в query | Прокси медиа-плейлиста |
 | GET | `/api/mib/camera/live/hls/segment.ts` | токен в query | Прокси сегмента |
 | POST | `/api/mib/camera/control` | токен | Установить профиль: `armed` или `disarmed` |
 
-В ответах `/api/mib/core/modules` и `/api/mib/core/capabilities` поле `instructions` содержит **текст** `README.md` модуля, а не путь к файлу. Если файл отсутствует или путь ведёт вне `src/modules/`, возвращается исходное значение манифеста.
+В ответах `/api/mib/core/modules` и `/api/mib/core/capabilities` поле `instructions` содержит **текст** `README.md` модуля, а не путь к файлу; это документация для разработчика. Если файл отсутствует или путь ведёт вне `src/modules/`, возвращается исходное значение манифеста. Поле `client_description` — обязательное краткое описание возможностей модуля для пользователя: что он может получить. Это обычный текст без markdown и без технических деталей (токены, ошибки, реализация — в `README.md`); клиент берёт пользовательское описание именно из него. Оба поля хранятся в каталоге модулей и отдаются в `/modules` и `/capabilities`.
 
 ## Соглашения
 
