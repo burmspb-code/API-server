@@ -124,6 +124,7 @@ class ModuleInitializer:
             title=manifest.title,
             description=manifest.description,
             instructions=manifest.instructions or spec.instructions,
+            client_description=manifest.client_description,
             manifest_hash=manifest_digest(manifest),
             present=True,
         )

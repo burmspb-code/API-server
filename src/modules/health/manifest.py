@@ -10,6 +10,9 @@ MANIFEST = ModuleManifest(
     title="Здоровье сервиса",
     description="Self-check сервиса и настраиваемые проверки сервера.",
     instructions="src/modules/health/README.md",
+    client_description=(
+        "Проверка работы сервиса: доступно ли приложение и исправны ли его системы."
+    ),
     endpoints=(
         EndpointSpec(
             key="checks",

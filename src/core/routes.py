@@ -97,6 +97,7 @@ def list_modules(
                 "title": item.title,
                 "description": item.description,
                 "instructions": _instructions_text(item.instructions),
+                "client_description": item.client_description,
                 "enabled": item.enabled,
                 "present": item.present,
                 "endpoints": len(endpoints),
@@ -136,6 +137,7 @@ def capabilities(
                 "title": module.title,
                 "description": module.description,
                 "instructions": _instructions_text(module.instructions),
+                "client_description": module.client_description,
                 "panels": panels,
             }
         )

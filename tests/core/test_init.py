@@ -35,9 +35,13 @@ def _write_module(
     prefix: str | None = None,
     title: str | None = None,
     endpoints: str | None = None,
+    client_description: str | None = None,
 ) -> Path:
     """Создать каталог тестового модуля с manifest и спецификацией."""
     base_prefix = prefix or f"/api/mib/{name}"
+    client_text = (
+        client_description if client_description is not None else f"Описание {name} для клиента"
+    )
     endpoint = endpoints or (
         f"EndpointSpec(key='status', path='{base_prefix}/status', title='Status')"
     )
@@ -52,6 +56,7 @@ def _write_module(
         f"    title={(title or f'Title {name}')!r},\n"
         f"    description={f'Desc {name}'!r},\n"
         f"    instructions='pkgs/{name}/README.md',\n"
+        f"    client_description={client_text!r},\n"
         f"    endpoints=({endpoint},),\n"
         ")\n",
         encoding="utf-8",
@@ -145,6 +150,23 @@ def test_initialize_skips_invalid_module(
     assert [item.name for item in loaded] == ["alpha"]
     assert store.get_module("broken") is None
     assert "broken" in caplog.text
+
+
+def test_initialize_skips_module_without_client_description(
+    packages: Path,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Модуль без описания для клиента пропускается с предупреждением."""
+    _write_module(packages, "alpha")
+    _write_module(packages, "nodefault", client_description="")
+    initializer, store = _make_initializer(packages, tmp_path)
+
+    loaded = initializer.initialize()
+
+    assert [item.name for item in loaded] == ["alpha"]
+    assert store.get_module("nodefault") is None
+    assert "описание для клиента" in caplog.text
 
 
 def test_initialize_updates_manifest(packages: Path, tmp_path: Path) -> None:

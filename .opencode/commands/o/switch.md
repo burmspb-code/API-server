@@ -1,6 +1,6 @@
 ---
 description: Сменить текущую тему (аргумент — название или номер)
-model: zai/glm-4.7-flash
+model: zai/glm-4.5-flash
 ---
 
 Выполни сценарий «`/o/switch`» из `docs/workflow.md`. Выбранная тема: $ARGUMENTS.

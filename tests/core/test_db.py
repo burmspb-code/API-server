@@ -1,5 +1,7 @@
 """Тесты слоя SQLite каталога подключаемых модулей."""
 
+import sqlite3
+
 import pytest
 
 from src.core.db import EndpointRecord, ModuleStore
@@ -21,6 +23,7 @@ def _sample_module(**overrides: object) -> dict[str, object]:
         "title": "Камера",
         "description": "Статус и события",
         "instructions": "src/modules/camera/README.md",
+        "client_description": "Камера: статус, события и живое видео.",
         "manifest_hash": "abc123",
     }
     data.update(overrides)
@@ -55,6 +58,32 @@ def test_init_schema_creates_tables(store: ModuleStore) -> None:
     assert {"modules", "module_endpoints"} <= names
 
 
+def test_init_schema_adds_client_description_column(tmp_path) -> None:
+    """Старая БД получает новую колонку при повторной инициализации."""
+    path = tmp_path / "catalog" / "modules.db"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(path) as connection:
+        connection.execute(
+            """CREATE TABLE modules (
+                name TEXT PRIMARY KEY, package TEXT NOT NULL, prefix TEXT NOT NULL,
+                version TEXT NOT NULL, title TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '', instructions TEXT NOT NULL,
+                manifest_hash TEXT NOT NULL DEFAULT '', enabled INTEGER NOT NULL DEFAULT 1,
+                present INTEGER NOT NULL DEFAULT 1, installed_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )"""
+        )
+    store = ModuleStore(path)
+
+    store.init_schema()
+
+    with store.connect() as connection:
+        columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(modules)").fetchall()
+        }
+    assert "client_description" in columns
+
+
 def test_upsert_module_sets_defaults(store: ModuleStore) -> None:
     """Новый модуль получает флаги включения и наличия по умолчанию."""
     store.init_schema()
@@ -66,6 +95,7 @@ def test_upsert_module_sets_defaults(store: ModuleStore) -> None:
     assert record.enabled is True
     assert record.present is True
     assert record.version == "1.0.0"
+    assert record.client_description == "Камера: статус, события и живое видео."
     assert record.installed_at == record.updated_at
 
 

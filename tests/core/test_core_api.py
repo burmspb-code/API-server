@@ -42,8 +42,9 @@ def test_modules_and_capabilities(settings: AppSettings) -> None:
     assert {item["name"] for item in catalog["modules"]} == {"camera", "health"}
     assert catalog["modules"][0]["description"]
     for item in catalog["modules"]:
-        assert "README.md" not in item["instructions"]
+        assert item["instructions"].startswith("#")
         assert len(item["instructions"]) > 100
+        assert item["client_description"]
 
     status = client.get("/api/mib/core/status", headers=headers)
     assert status.status_code == 200
@@ -57,8 +58,14 @@ def test_modules_and_capabilities(settings: AppSettings) -> None:
         "status",
         "events",
         "live_token",
+        "live_info",
         "control",
     }
+    camera_client_info = capabilities["camera"]["client_description"]
+    assert not camera_client_info.startswith("#")
+    assert "|" not in camera_client_info
+    assert capabilities["camera"]["instructions"].startswith("#")
+    assert capabilities["health"]["client_description"]
     assert {panel["key"] for panel in capabilities["health"]["panels"]} == {
         "checks",
         "security",

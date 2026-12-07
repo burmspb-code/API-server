@@ -12,7 +12,7 @@ from tests.conftest import TEST_PASSWORD
 
 MASTER_PLAYLIST = (
     "#EXTM3U\n"
-    '#EXT-X-STREAM-INF:BANDWIDTH=192000,CODECS="hvc1"\n'
+    '#EXT-X-STREAM-INF:BANDWIDTH=192000,CODECS="hvc1.1.6.L153.B0",RESOLUTION=1280x720\n'
     "hls/playlist.m3u8?id=abc123\n"
 )
 MEDIA_PLAYLIST = (
@@ -29,10 +29,16 @@ MEDIA_PLAYLIST = (
 class FakeGo2RTC:
     """Детерминированная заглушка API go2rtc."""
 
-    def __init__(self, broken: bool = False, empty: bool = False) -> None:
+    def __init__(
+        self,
+        broken: bool = False,
+        empty: bool = False,
+        no_stream_info: bool = False,
+    ) -> None:
         """Подготовить плейлисты и журнал запросов."""
         self.broken = broken
         self.empty = empty
+        self.no_stream_info = no_stream_info
         self.sources: list[str] = []
         self.playlist_ids: list[str] = []
         self.segment_params: list[dict[str, str | int]] = []
@@ -42,7 +48,9 @@ class FakeGo2RTC:
         if self.broken:
             raise httpx.ConnectError("go2rtc offline")
         self.sources.append(src)
-        return "" if self.empty else MASTER_PLAYLIST
+        if self.empty:
+            return ""
+        return "#EXTM3U\n" if self.no_stream_info else MASTER_PLAYLIST
 
     async def get_media_playlist(self, params: dict[str, str]) -> str:
         """Вернуть медиа-плейлист с относительными URI сегментов."""
@@ -99,6 +107,57 @@ def test_live_token_returns_short_token(settings: AppSettings) -> None:
     assert body["expires_in"] == settings.core.hls_ttl
     assert decode_token(body["token"], settings.core.hls_secret, HLS_TOKEN_TYPE) == "tester"
     assert body["url"].startswith("/api/mib/camera/live/main.m3u8?token=")
+
+
+def test_live_info_reserves_stream_and_returns_params(settings: AppSettings) -> None:
+    """Информация о потоке бронирует сессию и отдаёт готовый URL плейлиста."""
+    fake = FakeGo2RTC()
+    client = make_client(settings, fake)
+    query = hls_query(settings)
+    response = client.get("/api/mib/camera/live/info", params=query)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["quality"] == "main"
+    assert body["source"] == "camera1_main"
+    assert body["codec"] == "hvc1.1.6.L153.B0"
+    assert body["bitrate_bps"] == 192000
+    assert body["width"] == 1280
+    assert body["height"] == 720
+    assert body["playlist_url"] == (
+        f"/api/mib/camera/live/hls/playlist.m3u8?id=abc123&token={query['token']}"
+    )
+    assert body["expires_in"] == settings.core.hls_ttl
+    assert fake.sources == ["camera1_main"]
+
+
+def test_live_info_can_reserve_sub_stream(settings: AppSettings) -> None:
+    """Информация поддерживает экономный поток по параметру качества."""
+    fake = FakeGo2RTC()
+    client = make_client(settings, fake)
+    response = client.get(
+        "/api/mib/camera/live/info",
+        params={"quality": "sub", **hls_query(settings)},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["source"] == "camera1_sub"
+    assert fake.sources == ["camera1_sub"]
+
+
+def test_live_info_without_stream_returns_503(settings: AppSettings) -> None:
+    """Если потока нет, параметров тоже нет."""
+    for fake in (FakeGo2RTC(broken=True), FakeGo2RTC(empty=True), FakeGo2RTC(no_stream_info=True)):
+        client = make_client(settings, fake)
+        response = client.get("/api/mib/camera/live/info", params=hls_query(settings))
+        assert response.status_code == 503
+        assert response.json() == {"detail": "Live stream unavailable"}
+
+
+def test_live_info_requires_token(settings: AppSettings) -> None:
+    """Информация о потоке не отдаётся без токена."""
+    client = make_client(settings, FakeGo2RTC())
+    assert client.get("/api/mib/camera/live/info").status_code == 401
 
 
 def test_master_playlist_is_rewritten(settings: AppSettings) -> None:
