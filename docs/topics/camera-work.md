@@ -1,36 +1,58 @@
 ---
 title: Работа с камерой
 status: active
-created: 2026-12-06
+created: 2026-12-07
 ---
 
 ## Цель
-Обеспечить корректную работу камеры в сервисе: live HLS, события, снимки и клипы, управление через MQTT.
+Исправить баги выдачи видео (HLS, клипы) и создать документацию для мобильного приложения.
 
 ## Решено
-- Работы по камере ведутся в отдельной теме; изменения в `src/modules/camera/` сверять с контрактом из темы «Рефакторинг под модульную архитектуру».
+- Путь к go2rtc теперь `/api/hls/...` вместо `/hls/...` — медиа-плейлисты и сегменты перестали отдавать 503.
+- `rewrite_playlist()` перезаписывает реальные строки go2rtc `segment.ts?id=...&n=...` с токеном.
+- Таймаут при потоковом запросе задаётся в `build_request()`, а не в `send()` — клипы и сегменты больше не падают с 500 (httpx 0.29).
+- `Content-Length` источника не пробрасывается в потоковый ответ — убрана возможность `500` из-за расхождения длин.
+- Пустой мастер/медиа-плейлист → `503` вместо `200` с пустым телом.
+- Последовательность клиента: токен → инфо → плеер. `GET /live/info` сам бронирует поток у go2rtc и отдаёт параметры с готовым `playlist_url` (с `id` и токеном); без потока — `503` и без параметров. Прямой вызов мастер-плейлиста остаётся для отладки.
+- Параметры клипа (длительность, кодек, разрешение) читает клиент из MP4; сервер даёт только наличие и URL.
+- Описание для пользователя клиента лежит в обязательном поле манифеста `client_description`; `instructions` осталось документацией разработчика (`README.md`). Один источник для каждого: техдоку — README, пользовательский текст — поле манифеста.
 
 ## Сделано
-- 2026-12-06: тема создана по указанию пользователя после закрытия «Деплоя».
-- 2026-12-06: после проверки живого API исправлены три бага выдачи видео: пути go2rtc `/api/hls/...`, перезапись строк `segment.ts?id=...&n=...` с токеном и вызов `httpx.AsyncClient.send()` без `timeout` (таймаут перенесён в `build_request()`); клипы и сегменты больше не падают с 500/503.
-- 2026-12-06: пустой плейлист go2rtc теперь даёт 503 вместо 200; `Content-Length` источника не пробрасывается в потоковый ответ.
-- 2026-12-06: создан подробный контракт для мобильного приложения `docs/Мобильное-приложение-камера.md`; обновлены карта документации, `docs/API.md` и README модуля.
-- 2026-12-06: `ruff check .` чисто, `pytest -q` — 72 теста, AST-аудит docstrings — 0 пропусков.
+- Исправлены `src/modules/camera/infrastructure/clients.py`, `domain/hls.py`, `api/routes.py`.
+- Обновлены тесты под реальный формат плейлистов go2rtc.
+- Создан подробный контракт для мобильного приложения `docs/Мобильное-приложение-камера.md`.
+- Обновлены `docs/API.md`, `docs/INDEX.md`, `src/modules/camera/README.md`, карточки тем.
+- Добавлены `GET /api/mib/camera/live/info`, парсер `parse_master_info()` в `domain/hls.py`, запись в манифесте и тесты; контракт мобильного приложения обновлён до версии 1.2.
 
 ## Блокировка
-Нет.
+нет
 
 ## Следующий шаг
-Задеплоить исправления и проверить в мобильном приложении на реальном устройстве: live main/sub, клипы с `Range`, снимки и `/control`; при просмотре длиннее 5 минут проверить обновление HLS-токена по `expires_in`.
+Задеплоить исправления и проверить в мобильном приложении на реальном устройстве: `/live/info` для main/sub, запуск плеера по `playlist_url`, `503` при выключенном потоке, клипы с `Range`, снимки и `/control`; при просмотре длиннее 5 минут проверить обновление HLS-токена и повторный `/live/info`.
 
 ## Файлы
-- `src/modules/camera/` (`settings.py`, `routes.py`, `clients.py`, `files.py`, `hls.py`, `mqtt.py`, `README.md`)
-- `tests/modules/camera/`
-- `docs/API.md`, `docs/MODULES.md`, `docs/Мобильное-приложение-камера.md`, `docs/INDEX.md`
+- `src/modules/camera/infrastructure/clients.py`
+- `src/modules/camera/domain/hls.py`
+- `src/modules/camera/api/routes.py`
+- `src/modules/camera/manifest.py`
+- `src/core/modules.py`, `src/core/init.py`, `src/core/db.py`, `src/core/routes.py`
+- `tests/modules/camera/test_live.py`
+- `tests/modules/camera/test_hls.py`
+- `tests/core/test_core_api.py`, `tests/core/test_init.py`, `tests/core/test_db.py`
+- `docs/MODULES.md`
+- `tests/modules/camera/test_camera.py`
+- `docs/Мобильное-приложение-камера.md`
+- `docs/API.md`
+- `docs/INDEX.md`
+- `src/modules/camera/README.md`
+- `docs/topics/camera-work.md`
+- `docs/topics/modular-refactoring.md`
+- `src/modules/health/manifest.py`
 
 ## Затронутые темы
-- [Рефакторинг под модульную архитектуру](modular-refactoring.md) — модуль `camera` переведён на слоистую структуру; 2026-12-06 затронуты `clients.py`, `domain/hls.py`, `api/routes.py`, `README.md` и `docs/API.md` — сверять манифест и контракт.
-- [Деплой](closed/deployment.md) — проверка камеры на `mib-server` выполнялась в рамках деплоя; тема закрыта.
+- [Рефакторинг под модульную архитектуру](modular-refactoring.md) — пересечение файлов `src/modules/camera/`, `src/modules/camera/README.md`, `docs/API.md`.
 
 ## Связи
-- _заполняется, когда другая тема затронула файлы этой темы_
+- [Рефакторинг под модульную архитектуру](modular-refactoring.md) — 2026-12-07: проверить, что карточка обновлена после исправлений в `src/modules/camera/`.
+- [Рефакторинг под модульную архитектуру](modular-refactoring.md) — 2026-12-07: добавлено обязательное поле `client_description`, затронуты `src/core/` и `docs/MODULES.md`.
+- [Рефакторинг под модульную архитектуру](modular-refactoring.md) — 2026-12-07: добавлен `GET /api/mib/camera/live/info` и короткое описание модуля для клиента; затронуты `src/modules/camera/manifest.py`, `src/modules/health/manifest.py`.

@@ -10,6 +10,11 @@ MANIFEST = ModuleManifest(
     title="Камера",
     description="Статус, события, live-поток и управление профилем.",
     instructions="src/modules/camera/README.md",
+    client_description=(
+        "Просмотр видео с камеры в реальном времени, тревожные фото и видео "
+        "с возможностью сохранения на устройстве, проверка статуса камеры "
+        "и постановка или снятие с охраны."
+    ),
     endpoints=(
         EndpointSpec(
             key="status",
@@ -50,6 +55,14 @@ MANIFEST = ModuleManifest(
             description="Короткоживущий HLS-токен и URL основного потока.",
             panel_group="camera",
             sort_order=40,
+        ),
+        EndpointSpec(
+            key="live_info",
+            path="/api/mib/camera/live/info",
+            title="Информация о потоке",
+            description="Параметры текущего потока и готовая ссылка на плейлист.",
+            panel_group="camera",
+            sort_order=45,
         ),
         EndpointSpec(
             key="live_main",

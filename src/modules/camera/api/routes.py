@@ -24,7 +24,7 @@ from src.core.auth import (
 from src.core.config import CoreSettings
 from src.modules.camera.config import CameraSettings
 from src.modules.camera.domain.events import is_stale
-from src.modules.camera.domain.hls import rewrite_playlist
+from src.modules.camera.domain.hls import parse_master_info, rewrite_playlist
 from src.modules.camera.infrastructure.clients import FrigateClient, Go2RTCClient
 from src.modules.camera.infrastructure.files import (
     QueueCache,
@@ -253,6 +253,43 @@ def live_token(
         "token": token,
         "expires_in": core_cfg.hls_ttl,
         "url": f"/api/mib/camera/live/main.m3u8?token={token}",
+    }
+
+
+@router.get("/live/info")
+async def live_info(
+    request: Request,
+    quality: Literal["main", "sub"] = Query("main"),
+    user: str = Depends(authenticate_hls),
+    core_cfg: CoreSettings = Depends(core_settings),
+    settings: CameraSettings = Depends(camera_settings),
+) -> dict[str, object]:
+    """Забронировать поток и вернуть его параметры с готовой ссылкой на плейлист."""
+    src = f"{settings.camera_name}_{quality}"
+    try:
+        playlist = await get_go2rtc(request).get_master_playlist(src)
+    except httpx.HTTPError as exc:
+        raise HTTPException(503, "Live stream unavailable") from exc
+    if not playlist.strip():
+        raise HTTPException(503, "Live stream unavailable")
+
+    token = request.query_params.get("token")
+    if token is None:
+        token = create_token(core_cfg.hls_secret, user, HLS_TOKEN_TYPE, core_cfg.hls_ttl)
+    content = rewrite_playlist(playlist, "/api/mib/camera/live/hls/playlist.m3u8", token)
+    info = parse_master_info(content)
+    if info is None:
+        raise HTTPException(503, "Live stream unavailable")
+    return {
+        "quality": quality,
+        "source": src,
+        "codec": info["codec"],
+        "bitrate_bps": info["bitrate_bps"],
+        "width": info.get("width"),
+        "height": info.get("height"),
+        "playlist_url": info["playlist_url"],
+        "expires_in": core_cfg.hls_ttl,
+        "server_time": datetime.now().astimezone().isoformat(timespec="seconds"),
     }
 
 
